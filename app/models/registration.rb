@@ -88,6 +88,11 @@ class Registration < ApplicationRecord
     "#{short}@#{domain}"
   end
 
+  # Sort key that lists each main registration followed by its additional registrations,
+  # even when an additional registration is added well after other registrations
+  #
+  def grouped_sort_key = [main_registration_id || id, main_registration_id.nil? ? 0 : 1, id]
+
   # Console helpers for building registrations without registering via the UI
   #
   # TODO: Add coverage

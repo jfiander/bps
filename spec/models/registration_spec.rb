@@ -292,4 +292,23 @@ RSpec.describe Registration do
       expect(reg.display_name(truncate: true)).to eq('nobody.no...@example.com')
     end
   end
+
+  describe '#grouped_sort_key' do
+    let!(:first) { create(:registration, :with_email, event:) }
+    let!(:second) { create(:registration, :with_email, event:) }
+
+    let(:grouped) { event.registrations.sort_by(&:grouped_sort_key) }
+
+    it 'lists an additional registration added later directly after its main registration' do
+      additional = first.additional_registrations.create!(event:, email: 'additional@example.com')
+
+      expect(grouped).to eq([first, additional, second])
+    end
+
+    it 'lists a main registration before an additional registration with a lower id' do
+      first.update!(main_registration: second)
+
+      expect(grouped).to eq([second, first])
+    end
+  end
 end
