@@ -38,12 +38,9 @@ class EventController < ApplicationController
   end
 
   def registrations
-    args = [
-      event_type_param, { flat: true, include_invisible: @current_user_permitted_event_type }
-    ]
-    @current = Event.fetch(*args).with_registrations
-    args[1].merge!(expired: true)
-    @expired = Event.fetch(*args).with_registrations
+    options = { flat: true, include_invisible: @current_user_permitted_event_type }
+    @current = Event.fetch(event_type_param, **options).with_registrations
+    @expired = Event.fetch(event_type_param, **options, expired: true).with_registrations
   end
 
   def show
