@@ -44,7 +44,7 @@ class User
 
     def show_receipt
       @payment.receipt! unless @payment.receipt.exists?
-      redirect_to @payment.receipt_link
+      redirect_to_trusted_url(@payment.receipt_link)
     end
 
     def receipt_params
