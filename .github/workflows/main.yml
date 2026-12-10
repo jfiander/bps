@@ -28,6 +28,27 @@ jobs:
           bundler-cache: true
       - name: Run Rubocop
         run: bundle exec rubocop
+  # Production asset build, on the Node major that bps/setup installs. Sprockets compiles the Sass
+  # (sassc), and the app needs a JavaScript runtime to boot (terser loads ExecJS). It needs no secrets:
+  # the dummy secret key and a placeholder DOMAIN are all a production boot requires.
+  assets:
+    runs-on: ubuntu-latest
+    env:
+      RAILS_ENV: production
+      SECRET_KEY_BASE_DUMMY: 1
+      DOMAIN: www.bpsd9.org
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - name: Precompile Assets
+        run: bundle exec rails assets:precompile
   rspec:
     runs-on: ubuntu-latest
     environment: bpsd9
