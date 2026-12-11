@@ -3,12 +3,14 @@
 require 'rails_helper'
 
 RSpec.describe AutomaticUpdateFetchJob do
-  let(:client) { Aws::S3::Client.new(stub_responses: true) }
-  let(:files) { described_class::FILES.index_with { "certno\t#{it}\n1234\tdata\n" } }
+  let(:log) { StringIO.new }
+  let(:client) { Aws::S3::Client.new(stub_responses: true, logger: Logger.new(log)) }
+  let(:files) { described_class::FILES.index_with { "certno\t#{it}\n1234\tPRIVATE\n" } }
   let(:status) { instance_double(Process::Status, success?: true) }
   let(:key_path) { File.expand_path('~/.ssh/usps_member_export') }
   let(:stored) do
-    client.api_requests.select { it[:operation_name] == :put_object }.to_h { [it[:params][:key], it[:params][:body]] }
+    put_requests = client.api_requests.select { it[:operation_name] == :put_object }
+    put_requests.to_h { [it[:params][:key], it[:params][:body].string] }
   end
 
   before do
@@ -41,6 +43,13 @@ RSpec.describe AutomaticUpdateFetchJob do
 
     expect(stored).to eq(files)
     expect(client.api_requests.map { it[:params][:bucket] }.uniq).to eq(['bps-automatic-updates'])
+  end
+
+  it 'keeps the member data out of the AWS SDK log', :aggregate_failures do
+    described_class.new.perform
+
+    expect(log.string).to include('put_object')
+    expect(log.string).not_to include('PRIVATE')
   end
 
   it 'queues the dry run by default' do

@@ -20,8 +20,9 @@ class AutomaticUpdateFetchJob < ApplicationJob
   queue_as :automatic_update
   sidekiq_options retry: 3
 
+  # The AWS SDK logs a String body (up to 1,000 characters of member data per file), but an IO only by its class.
   def perform(dryrun: true)
-    files.each { |key, body| bucket.object(key).put(body:) }
+    files.each { |key, body| bucket.object(key).put(body: StringIO.new(body)) }
     AutomaticUpdateJob.perform_later(nil, dryrun:, via: 'Scheduler')
   end
 
