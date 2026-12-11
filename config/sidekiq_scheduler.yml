@@ -1,3 +1,11 @@
 DmarcReportIngestJob:
   cron: '0 6 * * *'
   description: 'Ingest DMARC reports validated and stored on S3 by the Lambda'
+
+AutomaticUpdateDryrun:
+  cron: '10 8 * * * America/New_York'
+  class: AutomaticUpdateFetchJob
+  args:
+    dryrun: true
+  keyword_argument: true
+  description: 'Fetch the member data from the USPS bastion, then queue the import dry run'
