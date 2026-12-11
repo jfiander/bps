@@ -56,17 +56,20 @@ RSpec.describe AutomaticUpdateFetchJob do
   end
 
   context 'when scheduled' do
-    let(:entry) { YAML.safe_load_file(Rails.root.join('config/sidekiq_scheduler.yml')).fetch('AutomaticUpdateDryrun') }
+    let(:schedule) { YAML.safe_load_file(Rails.root.join('config/sidekiq_scheduler.yml')) }
     let(:job) { described_class.new }
 
-    it 'performs the dry run with its keyword argument, after the round trip through Sidekiq' do
-      data = SidekiqScheduler::Utils.initialize_active_job(
-        entry['class'].constantize, entry['args'], entry['keyword_argument']
-      ).serialize
-      allow(described_class).to receive(:new).and_return(job)
-      expect(job).to receive(:perform).with(dryrun: true)
+    { 'AutomaticUpdateDryrun' => true, 'AutomaticUpdateImport' => false }.each do |name, dryrun|
+      it "performs #{name} with its keyword argument, after the round trip through Sidekiq" do
+        entry = schedule.fetch(name)
+        data = SidekiqScheduler::Utils.initialize_active_job(
+          entry['class'].constantize, entry['args'], entry['keyword_argument']
+        ).serialize
+        allow(described_class).to receive(:new).and_return(job)
+        expect(job).to receive(:perform).with(dryrun:)
 
-      ActiveJob::Base.execute(data)
+        ActiveJob::Base.execute(data)
+      end
     end
   end
 
