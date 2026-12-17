@@ -2,10 +2,6 @@
 
 module Members
   module Roster
-    ROSTER_UPLOAD_RETRY_EXCEPTIONS = [
-      Aws::S3::Errors::BadDigest, Aws::S3::Errors::XAmzContentSHA256Mismatch
-    ].freeze
-
     def roster
       return redirect_to(root_path) unless roster_filename
 
@@ -57,8 +53,7 @@ module Members
 
       current_year = Time.zone.today.strftime('%Y').to_i
       current_year.downto(current_year - 3).each do |year|
-        filename = "Birmingham_Power_Squadron_-_#{year}_Roster.pdf"
-        return @roster_filename = filename if BPS::S3.new(:files).has?("roster/#{filename}")
+        return @roster_filename = PublishRoster.filename(year) if BPS::S3.new(:files).has?(PublishRoster.key(year))
       end
 
       nil
@@ -81,27 +76,9 @@ module Members
         roster_orientation, include_blank: roster_params[:include_blank].present?
       )
 
-      send_file(pdf, disposition: :inline, filename: roster_filename)
+      send_file(pdf, disposition: :inline, filename: PublishRoster.filename)
 
-      ExpRetry.for(exception: ROSTER_UPLOAD_RETRY_EXCEPTIONS) do
-        upload_roster_to_s3(pdf.read)
-      end
-    end
-
-    def upload_roster_to_s3(pdf)
-      pdf_file = Rails.root.join('tmp/run/roster.pdf').open('w+')
-      pdf_file.write(pdf)
-      pdf_file.rewind
-
-      year = Time.zone.today.strftime('%Y').to_i
-      new_roster_filename = "Birmingham_Power_Squadron_-_#{year}_Roster.pdf"
-
-      BPS::S3.new(:files).upload(
-        file: pdf_file,
-        key: "roster/#{new_roster_filename}",
-        content_type: 'application/pdf'
-      )
-      BPS::Invalidation.submit(:files, "roster/#{new_roster_filename}")
+      PublishRoster.new(pdf).publish
     end
   end
 end
