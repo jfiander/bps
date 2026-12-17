@@ -17,3 +17,7 @@ AutomaticUpdateImport:
     dryrun: false
   keyword_argument: true
   description: 'Fetch the member data from the USPS bastion, then queue the import'
+
+RosterGenerateJob:
+  cron: '0 6 1 1 * America/New_York'
+  description: "Generate the new year's detailed roster for the members' Roster page"
