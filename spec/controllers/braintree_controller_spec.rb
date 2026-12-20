@@ -119,8 +119,17 @@ RSpec.describe BraintreeController do
   end
 
   describe 'POST checkout' do
-    def checkout(nonce, email: 'payer@example.com', token: self.token)
-      post(:checkout, params: { payment_method_nonce: nonce, token:, email: }, as: :json)
+    def checkout(nonce, email: 'payer@example.com', token: self.token, **extra)
+      post(:checkout, params: { payment_method_nonce: nonce, token:, email:, **extra }, as: :json)
+    end
+
+    def vaulted_methods = Payment.gateway.customer.find(user.reload.customer_id).payment_methods
+
+    def nonce_for_vaulted_card
+      customer_id = Payment.customer_id_for(user.id)
+      card = Payment.gateway.payment_method.create(customer_id:, payment_method_nonce: 'fake-valid-visa-nonce')
+
+      Payment.gateway.payment_method_nonce.create(card.payment_method.token).payment_method_nonce.nonce
     end
 
     def expect_failure(alert, error, status: :unprocessable_content, kind: 'failed')
@@ -158,6 +167,64 @@ RSpec.describe BraintreeController do
 
         expect(response).to have_http_status(:ok)
         expect(payment.reload).to be_paid
+      end
+    end
+
+    it 'passes the device data and the save flag to the sale' do
+      allow(Payment).to receive(:find_by).and_return(payment)
+      # The expectation returns nil, so the request ends in the generic error; only the arguments matter here.
+      expect(payment).to receive(:sale!).with(
+        'fake-valid-nonce', hash_including(device_data: 'device-data', save_payment_method: true)
+      )
+
+      checkout('fake-valid-nonce', device_data: 'device-data', save_payment_method: 'true')
+    end
+
+    it 'creates no vault customer for an anonymous payer (sandbox)', :aggregate_failures do
+      event.update(cost: 33)
+
+      checkout('fake-valid-nonce')
+
+      expect(response).to have_http_status(:ok)
+      expect(payment.reload.lookup_transaction.customer_details.id).to be_nil
+    end
+
+    it 'charges an Apple Pay nonce (sandbox)' do
+      event.update(cost: 35)
+
+      checkout('fake-apple-pay-visa-nonce')
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    context 'with a signed-in member (sandbox)' do
+      before { sign_in(user) }
+
+      it 'vaults the card onto the member when asked', :aggregate_failures do
+        event.update(cost: 31)
+
+        checkout('fake-valid-visa-nonce', save_payment_method: 'true')
+
+        expect(response).to have_http_status(:ok)
+        expect(vaulted_methods.size).to eq(1)
+      end
+
+      it 'ties the sale to the member without vaulting by default', :aggregate_failures do
+        event.update(cost: 32)
+
+        checkout('fake-valid-visa-nonce')
+
+        expect(vaulted_methods).to be_empty
+        expect(payment.reload.lookup_transaction.customer_details.id).to eq(user.reload.customer_id)
+      end
+
+      it 'accepts a nonce for an already vaulted card without duplicating it', :aggregate_failures do
+        event.update(cost: 34)
+
+        checkout(nonce_for_vaulted_card)
+
+        expect(response).to have_http_status(:ok)
+        expect(vaulted_methods.size).to eq(1)
       end
     end
 

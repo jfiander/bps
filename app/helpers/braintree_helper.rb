@@ -24,7 +24,7 @@ private
   end
 
   def clean_params
-    params.permit(:payment_method_nonce, :token, :email, :code)
+    params.permit(:payment_method_nonce, :token, :email, :code, :device_data, :save_payment_method)
   end
 
   def load_payment

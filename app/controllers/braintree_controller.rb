@@ -2,6 +2,9 @@
 
 class BraintreeController < ApplicationController
   include BraintreeHelper
+  include CheckoutSecurityPolicy
+
+  checkout_security_policy(only: %i[index set_promo ask_to_pay done])
 
   before_action :redirect_to_root, except: %i[refunds terms], unless: :braintree_enabled?
 
@@ -10,10 +13,6 @@ class BraintreeController < ApplicationController
 
   before_action :transaction_details, only: %i[index set_promo ask_to_pay done]
   before_action :generate_client_token, only: %i[index set_promo ask_to_pay]
-  before_action(
-    :block_duplicate_payments, if: :already_paid?, only: %i[index set_promo ask_to_pay checkout]
-  )
-  before_action :require_user, if: :user?, only: %i[index set_promo ask_to_pay checkout]
 
   def index; end
 
@@ -72,9 +71,21 @@ private
     @receipt = clean_params[:email].presence
   end
 
+  # user_id always comes from the session, never from the request, so the save flag can only ever
+  # attach a payment method to the signed-in member's own vault customer.
   def submit_transaction
-    @payment.sale!(clean_params[:payment_method_nonce], email: @receipt, user_id: current_user&.id)
+    @payment.sale!(clean_params[:payment_method_nonce], **sale_options)
   end
+
+  def sale_options
+    {
+      email: @receipt, user_id: current_user&.id, device_data: clean_params[:device_data],
+      save_payment_method: save_payment_method?
+    }
+  end
+
+  # cast gives nil for a missing or empty parameter; the comparison makes that a plain false.
+  def save_payment_method? = ActiveModel::Type::Boolean.new.cast(clean_params[:save_payment_method]) == true
 
   def process_result
     @result_response = Payment.create_result_hash(@result)
