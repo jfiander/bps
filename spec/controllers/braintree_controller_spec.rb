@@ -117,8 +117,13 @@ RSpec.describe BraintreeController do
 
   describe 'POST checkout' do
     # Drop-in's client posts the serialized form field, so the email arrives as "email=...".
-    def checkout(nonce, email: 'email=payer%40example.com')
+    def checkout(nonce, email: 'email=payer%40example.com', token: self.token)
       post(:checkout, params: { payment_method_nonce: nonce, token:, email: }, as: :json)
+    end
+
+    def expect_failure(alert, error, status: :unprocessable_content, kind: 'failed')
+      expect(response).to have_http_status(status)
+      expect(response.parsed_body).to eq('status' => kind, 'alert' => alert, 'error' => error)
     end
 
     def stub_sale(&)
@@ -158,12 +163,12 @@ RSpec.describe BraintreeController do
       # The sandbox declines amounts from 2000.00 to 2999.99; the fake "declined" nonces don't decline a sale.
       before { event.update(cost: 2001) }
 
-      it 'renders the generic error script and leaves the payment unpaid', :aggregate_failures do
+      it 'returns the decline message and leaves the payment unpaid', :aggregate_failures do
         checkout('fake-valid-nonce')
 
-        expect(response).to have_http_status(:ok)
-        expect(response.media_type).to eq('text/javascript')
-        expect(response.body).to include('There was a problem processing the transaction.', 'You have not been billed.')
+        expect_failure(
+          'Your payment was declined.', 'Please choose another payment method, or contact your card issuer.'
+        )
         expect(payment.reload).not_to be_paid
       end
     end
@@ -171,22 +176,33 @@ RSpec.describe BraintreeController do
     context 'when the gateway rejects the transaction' do
       before { stub_sale { gateway_rejection } }
 
-      it 'renders the generic message (today: the status-keyed message is skipped)', :aggregate_failures do
+      it 'returns the gateway-rejected message' do
         checkout('fake-valid-nonce')
 
-        expect(response.media_type).to eq('text/javascript')
-        expect(response.body).to include('There was a problem processing the transaction.')
-        expect(response.body).not_to include('Please check the details and try again.')
+        expect_failure('There was a problem processing your payment.', 'Please check the details and try again.')
       end
     end
 
     context 'when the sale raises' do
-      before { stub_sale { raise StandardError, 'gateway down' } }
+      before do
+        allow(Bugsnag).to receive(:notify)
+        stub_sale { raise StandardError, 'gateway down' }
+      end
 
-      it 're-raises after rendering (today), leaving the payment unpaid', :aggregate_failures do
-        expect { checkout('fake-valid-nonce') }.to raise_error(StandardError, 'gateway down')
+      it 'returns a generic error and leaves the payment unpaid', :aggregate_failures do
+        checkout('fake-valid-nonce')
 
+        expect_failure(
+          'There was a problem processing the transaction.', 'You have not been billed.',
+          status: :internal_server_error, kind: 'error'
+        )
         expect(payment.reload).not_to be_paid
+      end
+
+      it 'reports the exception to Bugsnag' do
+        expect(Bugsnag).to receive(:notify).with(instance_of(StandardError))
+
+        checkout('fake-valid-nonce')
       end
     end
 
@@ -194,13 +210,18 @@ RSpec.describe BraintreeController do
       expect { checkout('fake-valid-nonce', email: nil) }.to raise_error(NoMethodError)
     end
 
-    it 'redirects an already paid payment instead of charging it', :aggregate_failures do
+    it 'rejects an already paid payment as JSON instead of charging it', :aggregate_failures do
       payment.paid!('already-paid')
 
       checkout('fake-valid-nonce')
 
-      expect(response).to redirect_to(root_path)
-      expect(flash[:notice]).to eq('That is not eligible to be paid.')
+      expect_failure('That is not eligible to be paid.', nil)
+    end
+
+    it 'rejects an unknown token as JSON' do
+      checkout('fake-valid-nonce', token: 'missing')
+
+      expect_failure('Payment not found.', nil, status: :not_found)
     end
   end
 end

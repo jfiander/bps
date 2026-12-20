@@ -29,10 +29,10 @@ class BraintreeController < ApplicationController
       process_success
       render json: { status: 'ok', url: transaction_complete_path(token: @token) }
     else
-      flash_error_message
+      render json: { status: 'failed', **@result_flash }, status: :unprocessable_content
     end
   rescue StandardError => e
-    generic_error_message(e)
+    report_checkout_error(e)
   end
 
   def set_promo
@@ -72,11 +72,13 @@ private
 
   def process_result
     @result_response = Payment.create_result_hash(@result)
-    @result_flash = result_flash_for(@result_response[:message])
-    @result_flash ||= {
-      alert: 'There was a problem processing the transaction.',
-      error: 'You have not been billed.'
-    }
+    @result_flash = flash_for_result
+  end
+
+  # The transaction status is the reliable key; the message is processor text, except for the
+  # consumed-nonce case, which has no transaction.
+  def flash_for_result
+    result_flash_for(@result.transaction&.status) || result_flash_for(@result_response[:message]) || generic_flash
   end
 
   def slack_notification(payment)
@@ -140,19 +142,12 @@ private
     ReceiptMailer.receipt(@payment, transaction).deliver
   end
 
-  def flash_error_message
-    render js: <<~JS
-      $('#alert').html('#{@result_flash[:alert]}').removeClass('hide');
-      $('#error').html('#{@result_flash[:error]}').removeClass('hide');
-    JS
-  end
+  # The browser only ever sees our own copy (D17); the exception and the gateway result go to Bugsnag.
+  # A failure after a successful sale must not read as "not billed", or the customer pays twice.
+  def report_checkout_error(error)
+    Bugsnag.notify(error) { |report| report.add_metadata(:checkout, token: @token, result: @result_response) }
+    message = @result&.success? ? paid_but_failed_flash : generic_flash
 
-  def generic_error_message(e)
-    render js: <<~JS
-      $('#alert').html('There was a problem processing the transaction.').removeClass('hide');
-      $('#error').html('You have not been charged.').removeClass('hide');
-    JS
-
-    raise e
+    render json: { status: 'error', **message }, status: :internal_server_error
   end
 end

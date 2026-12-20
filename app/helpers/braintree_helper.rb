@@ -36,20 +36,11 @@ private
     payment_not_payable unless @payment.payable?
   end
 
-  def payment_not_found
-    flash[:alert] = 'Payment not found.'
-    redirect_to root_path
-  end
+  def payment_not_found = reject_request('Payment not found.', :alert, status: :not_found)
 
-  def payment_no_cost
-    flash[:notice] = 'That has no cost.'
-    redirect_to root_path
-  end
+  def payment_no_cost = reject_request('That has no cost.', :notice)
 
-  def payment_not_payable
-    flash[:notice] = 'That is not eligible to be paid.'
-    redirect_to root_path
-  end
+  def payment_not_payable = reject_request('That is not eligible to be paid.', :notice)
 
   def already_paid?
     @payment&.paid
@@ -60,25 +51,27 @@ private
   end
 
   def redirect_to_root
-    flash[:notice] = "We're sorry, but payments are not currently enabled."
-    redirect_to root_path
+    reject_request("We're sorry, but payments are not currently enabled.", :notice, status: :service_unavailable)
   end
 
-  def block_duplicate_payments
-    flash[:notice] = 'That has already been paid.'
-    redirect_to root_path
-  end
+  def block_duplicate_payments = reject_request('That has already been paid.', :notice, status: :conflict)
 
-  def not_payable
-    flash[:alert] = "Sorry – that isn't payable."
-    redirect_to root_path
-  end
+  def not_payable = reject_request("Sorry – that isn't payable.", :alert)
 
   def require_user
     return if @payable&.user == current_user
 
-    flash[:alert] = "Sorry – that wasn't your registration."
-    redirect_to root_path
+    reject_request("Sorry – that wasn't your registration.", :alert, status: :forbidden)
+  end
+
+  # A page visit gets a flash and a redirect; the checkout's JSON request gets a JSON error instead.
+  def reject_request(message, kind, status: :unprocessable_content)
+    if request.format.json?
+      render json: { status: 'failed', alert: message, error: nil }, status:
+    else
+      flash[kind] = message
+      redirect_to root_path
+    end
   end
 
   def valid_payable_models
@@ -93,13 +86,25 @@ private
     URI.decode_www_form(email.gsub(/\Aemail=/, '')).flatten.first
   end
 
-  def result_flash_for(status)
+  # Keyed by transaction status, plus the one gateway message that arrives without a transaction.
+  def result_flash_for(key)
     {
       'failed' => failed_hash, 'gateway_rejected' => rejected_hash, 'voided' => voided_hash,
       'processor_declined' => declined_hash, 'unrecognized' => unrecognized_hash,
       'authorization_expired' => expired_hash, 'settlement_declined' => unsettled_hash,
       'Cannot use a payment_method_nonce more than once.' => nonce_hash
-    }[status.to_s]
+    }[key.to_s]
+  end
+
+  def generic_flash
+    { alert: 'There was a problem processing the transaction.', error: 'You have not been billed.' }
+  end
+
+  def paid_but_failed_flash
+    {
+      alert: 'Your payment went through, but something went wrong afterwards.',
+      error: 'Please do not pay again. Contact payments@bpsd9.org and we will sort it out.'
+    }
   end
 
   def failed_hash

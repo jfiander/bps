@@ -49,6 +49,14 @@
 
         dropinErrors.style.display = "none";
 
+        function showFailure(json) {
+          instance.clearSelectedPaymentMethod();
+          button.innerHTML = `Pay ${button.dataset.amount}`;
+          if (json.alert) { $('#alert').html(json.alert).removeClass('hide'); }
+          if (json.error) { $('#error').html(json.error).removeClass('hide'); }
+          dropinErrors.style.display = "block";
+        }
+
         let spinner = document.createElement("span");
         spinner.id = "pay-button-spinner";
         spinner.innerHTML = "<%= FA::Icon.p('spinner', style: :duotone, fa: 'spin-pulse') %>";
@@ -57,23 +65,21 @@
 
         fetch('<%= checkout_url %>', {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
           body: JSON.stringify({
             'payment_method_nonce': payload.nonce,
             'token': '<%= @token %>',
             'email': $("#receipt-email").serialize()
           })
         })
-          .then((res) => {
+          .then((res) => res.json().then((json) => ({ ok: res.ok, json })))
+          .then(({ ok, json }) => {
+            if (!ok) { return showFailure(json); }
+
             button.innerHTML = "Payment complete!";
-            return res.json();
+            window.location = json['url'];
           })
-          .then((json) => window.location = json['url'])
-          .catch(() => {
-            instance.clearSelectedPaymentMethod();
-            button.innerHTML = `Pay ${button.dataset.amount}`;
-            dropinErrors.style.display = "block";
-          });
+          .catch(() => showFailure({}));
       });
     }
 
