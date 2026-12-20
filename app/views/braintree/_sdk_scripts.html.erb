@@ -1,0 +1,4 @@
+<%# braintree-web components, one pinned release. client must load first. %>
+<% %w[client hosted-fields paypal-checkout apple-pay vault-manager data-collector].each do |component| %>
+  <script src="https://js.braintreegateway.com/web/<%= ENV.fetch('BRAINTREE_WEB_VERSION') %>/js/<%= component %>.min.js"></script>
+<% end %>

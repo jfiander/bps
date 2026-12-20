@@ -125,6 +125,7 @@ jobs:
       BRAINTREE_MERCHANT_ID: ${{ secrets.BRAINTREE_MERCHANT_ID }}
       BRAINTREE_PRIVATE_KEY: ${{ secrets.BRAINTREE_PRIVATE_KEY }}
       BRAINTREE_PUBLIC_KEY: ${{ secrets.BRAINTREE_PUBLIC_KEY }}
+      BRAINTREE_WEB_VERSION: 3.148.0
       BUGSNAG_KEY: ${{ secrets.BUGSNAG_KEY }}
       CALENDARS: ${{ secrets.CALENDARS }}
       CF_ENC_IV: ${{ secrets.CF_ENC_IV }}

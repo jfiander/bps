@@ -1,4 +1,13 @@
-#payment-box
+/ Everything the checkout JS needs from the server travels as data attributes, never as ERB inside JS.
+#payment-box[
+  data-client-token=@client_token
+  data-amount=number_with_precision(@payment.amount, precision: 2)
+  data-checkout-url=checkout_path
+  data-token=@token
+  data-can-vault=current_user.present?.to_s
+  data-display-name='Birmingham Power Squadron'
+  data-purchase-subject=@purchase_subject
+]
   #payment-description
     ' You are about to pay
     .amount = @transaction_amount
@@ -28,7 +37,10 @@
                 li = reg.display_name
   = render 'braintree/promo_code'
   = form_tag checkout_path, id: 'checkout', method: :post
-    #dropin-container
+    - if legacy_dropin_checkout?
+      #dropin-container
+    - else
+      = render 'braintree/payment_methods'
     = label_tag :email, 'Send receipt to:'
     br
     = email_field_tag :email, @receipt, id: 'receipt-email', placeholder: 'Enter your email address to get a receipt', data: { 'braintree-name' => 'email' }
@@ -57,4 +69,8 @@
     = link_to("https://www.securitymetrics.com/site_certificate?#{ENV.fetch('SECURITY_METRICS_TOKEN')}", target: :blank, rel: 'noopener noreferrer') do
       = image_tag('https://www.securitymetrics.com/portal/app/ngsm/assets/img/GreyContent_PCI_Validation_White_Rec.png', alt: 'SecurityMetrics PCI validated')
 
-  = render 'braintree/dropin_script'
+  - if legacy_dropin_checkout?
+    = render 'braintree/dropin_script'
+  - else
+    = render 'braintree/sdk_scripts'
+    = render 'braintree/checkout_script'

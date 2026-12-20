@@ -299,6 +299,16 @@
       width: 95%;
     }
 
+    div#payment-methods {
+      width: 95%;
+      margin: 1em auto;
+
+      div.hosted-field-row.half {
+        width: 100%;
+        margin-right: 0;
+      }
+    }
+
     input#receipt-email {
       max-width: 95%;
       height: 3em;

@@ -41,6 +41,8 @@ GOOGLE_CALENDAR_ID_TEST: test_calendar_id
 BRAINTREE_MERCHANT_ID: sandbox_merchant_id
 BRAINTREE_PUBLIC_KEY: sandbox_public_key
 BRAINTREE_PRIVATE_KEY: sandbox_private_key
+# braintree-web release loaded on the checkout page, from Braintree's CDN
+BRAINTREE_WEB_VERSION: 3.148.0
 
 # CloudFront Keypair Encryption and Metadata
 CF_ENC_IV: cf_enc_iv
