@@ -39,6 +39,8 @@
     }
   }, function (createErr, instance) {
     function sendNonceToServer() {
+      if (button.disabled) { return; }
+
       instance.requestPaymentMethod(function (requestPaymentMethodErr, payload) {
         if (requestPaymentMethodErr) {
           console.error(requestPaymentMethodErr);
@@ -52,6 +54,7 @@
         function showFailure(json) {
           instance.clearSelectedPaymentMethod();
           button.innerHTML = `Pay ${button.dataset.amount}`;
+          button.disabled = false;
           if (json.alert) { $('#alert').html(json.alert).removeClass('hide'); }
           if (json.error) { $('#error').html(json.error).removeClass('hide'); }
           dropinErrors.style.display = "block";
@@ -62,6 +65,7 @@
         spinner.innerHTML = "<%= FA::Icon.p('spinner', style: :duotone, fa: 'spin-pulse') %>";
         button.innerHTML = "Paying...";
         button.appendChild(spinner);
+        button.disabled = true;
 
         fetch('<%= checkout_url %>', {
           method: "POST",
