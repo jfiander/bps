@@ -52,8 +52,6 @@ jobs:
       ENABLE_BRAINTREE: ${{ secrets.ENABLE_BRAINTREE }}
       EXCOM_MEET_ID: ${{ secrets.EXCOM_MEET_ID }}
       EXCOM_MEET_SIGNATURE: ${{ secrets.EXCOM_MEET_SIGNATURE }}
-      FB_TRACK_REGISTRATIONS: ${{ secrets.FB_TRACK_REGISTRATIONS }}
-      FB_TRACK_PAYMENTS: ${{ secrets.FB_TRACK_PAYMENTS }}
       CF_BASE_HOST: ${{ secrets.CF_BASE_HOST }}
       BUCKET_PREFIX: ${{ secrets.BUCKET_PREFIX }}
       FONTAWESOME_KIT: ${{ secrets.FONTAWESOME_KIT }}
@@ -136,8 +134,6 @@ jobs:
       ENABLE_BRAINTREE: ${{ secrets.ENABLE_BRAINTREE }}
       EXCOM_MEET_ID: ${{ secrets.EXCOM_MEET_ID }}
       EXCOM_MEET_SIGNATURE: ${{ secrets.EXCOM_MEET_SIGNATURE }}
-      FB_TRACK_REGISTRATIONS: ${{ secrets.FB_TRACK_REGISTRATIONS }}
-      FB_TRACK_PAYMENTS: ${{ secrets.FB_TRACK_PAYMENTS }}
       CF_BASE_HOST: ${{ secrets.CF_BASE_HOST }}
       BUCKET_PREFIX: ${{ secrets.BUCKET_PREFIX }}
       FONTAWESOME_KIT: ${{ secrets.FONTAWESOME_KIT }}
