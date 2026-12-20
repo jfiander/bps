@@ -126,11 +126,14 @@ group :development, :test do
   gem 'dotenv', '~> 2.7.6'
 
   # Specs
+  gem 'capybara', '~> 3.40'
+  gem 'capybara-screenshot', '~> 1.0'
   gem 'database_cleaner-active_record', '~> 2.2'
   gem 'factory_bot_rails',        '~> 6.5'
   gem 'fuubar',                   '~> 2'
   gem 'rails-controller-testing', '~> 1'
   gem 'rspec-rails',              '~> 6.1'
+  gem 'selenium-webdriver',       '~> 4.27'
   gem 'simplecov',                '~> 0'
 
   # Rubocop
