@@ -44,7 +44,6 @@ SimpleCov.start('rails') do
   add_filter '/app/helpers/events_action_links_helper.rb'
   add_filter '/app/helpers/view_helper.rb'
   add_filter '/app/helpers/markdown_helper.rb'
-  add_filter '/app/helpers/braintree_helper.rb'
   add_filter '/app/helpers/user_helper.rb'
   add_filter '/app/helpers/user_list_helper.rb'
   add_filter '/app/helpers/receipt_helper.rb'
@@ -57,7 +56,6 @@ SimpleCov.start('rails') do
 
   # Invariant code
   ## used for configuring API access
-  add_filter '/app/models/concerns/payment/braintree_methods.rb'
   add_filter '/app/models/concerns/payment/model_configs.rb'
   add_filter '/app/models/concerns/user/push.rb'
   add_filter '/app/models/concerns/excom.rb'

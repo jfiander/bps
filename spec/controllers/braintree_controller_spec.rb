@@ -52,14 +52,13 @@ RSpec.describe BraintreeController do
       expect(flash[:notice]).to eq('That is not eligible to be paid.')
     end
 
-    it 'treats a paid payment as not payable (today: the "already paid" message is unreachable)',
-       :aggregate_failures do
+    it 'redirects a paid payment with the already-paid notice', :aggregate_failures do
       payment.paid!('already-paid')
 
       get(:index, params: { token: })
 
       expect(response).to redirect_to(root_path)
-      expect(flash[:notice]).to eq('That is not eligible to be paid.')
+      expect(flash[:notice]).to eq('That has already been paid.')
     end
 
     context 'when Braintree is disabled' do
@@ -115,6 +114,15 @@ RSpec.describe BraintreeController do
       get(:done, params: { token: })
 
       expect(response).to have_http_status(:ok)
+    end
+
+    it 'redirects when the payment belongs to something that cannot be paid', :aggregate_failures do
+      other = create(:payment, parent: event)
+
+      get(:done, params: { token: other.token })
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq("Sorry – that isn't payable.")
     end
   end
 
@@ -275,6 +283,25 @@ RSpec.describe BraintreeController do
       end
     end
 
+    context 'when something fails after the sale succeeded' do
+      before do
+        allow(Bugsnag).to receive(:notify)
+        transaction = instance_double(Braintree::Transaction, id: 'paid-tx', status: 'submitted_for_settlement')
+        stub_sale { instance_double(Braintree::SuccessfulResult, success?: true, transaction:) }
+        allow(payment).to receive(:paid!).and_raise(StandardError, 'receipt generation failed')
+      end
+
+      it 'tells the customer the payment went through and not to pay again' do
+        checkout('fake-valid-nonce')
+
+        expect_failure(
+          'Your payment went through, but something went wrong afterwards.',
+          'Please do not pay again. Contact payments@bpsd9.org and we will sort it out.',
+          status: :internal_server_error, kind: 'error'
+        )
+      end
+    end
+
     it 'charges without sending a receipt when no email is given (sandbox)', :aggregate_failures do
       event.update(cost: 27)
 
@@ -284,12 +311,12 @@ RSpec.describe BraintreeController do
       expect(payment.reload).to be_paid
     end
 
-    it 'rejects an already paid payment as JSON instead of charging it', :aggregate_failures do
+    it 'rejects an already paid payment as JSON instead of charging it' do
       payment.paid!('already-paid')
 
       checkout('fake-valid-nonce')
 
-      expect_failure('That is not eligible to be paid.', nil)
+      expect_failure('That has already been paid.', nil, status: :conflict)
     end
 
     it 'rejects an unknown token as JSON' do

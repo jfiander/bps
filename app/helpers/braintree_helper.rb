@@ -32,6 +32,7 @@ private
     @payment = Payment.find_by(token: @token)
 
     return payment_not_found if @payment.nil?
+    return block_duplicate_payments if @payment.paid?
     return payment_no_cost unless @payment.cost?
 
     payment_not_payable unless @payment.payable?
@@ -43,14 +44,6 @@ private
 
   def payment_not_payable = reject_request('That is not eligible to be paid.', :notice)
 
-  def already_paid?
-    @payment&.paid
-  end
-
-  def user?
-    @payment&.registration? && @payable&.user?
-  end
-
   def redirect_to_root
     reject_request("We're sorry, but payments are not currently enabled.", :notice, status: :service_unavailable)
   end
@@ -58,12 +51,6 @@ private
   def block_duplicate_payments = reject_request('That has already been paid.', :notice, status: :conflict)
 
   def not_payable = reject_request("Sorry – that isn't payable.", :alert)
-
-  def require_user
-    return if @payable&.user == current_user
-
-    reject_request("Sorry – that wasn't your registration.", :alert, status: :forbidden)
-  end
 
   # A page visit gets a flash and a redirect; the checkout's JSON request gets a JSON error instead.
   def reject_request(message, kind, status: :unprocessable_content)
