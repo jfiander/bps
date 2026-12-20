@@ -65,8 +65,11 @@ RSpec.describe BraintreeController do
     context 'when Braintree is disabled' do
       before { disable_braintree }
 
-      it 'raises for an anonymous visitor (today: current_user is nil)' do
-        expect { get(:index, params: { token: }) }.to raise_error(NoMethodError)
+      it 'redirects an anonymous visitor', :aggregate_failures do
+        get(:index, params: { token: })
+
+        expect(response).to redirect_to(root_path)
+        expect(flash[:notice]).to eq("We're sorry, but payments are not currently enabled.")
       end
 
       it 'redirects a signed-in member', :aggregate_failures do

@@ -6,9 +6,10 @@ module BraintreeHelper
 
 private
 
+  # Either enabled for everyone, or a comma-separated list of user IDs it is enabled for.
   def braintree_enabled?
     ENV['ENABLE_BRAINTREE'] == 'enabled' ||
-      current_user.id.in?(ENV['ENABLE_BRAINTREE'].split(',').map(&:to_i))
+      current_user&.id.in?(ENV['ENABLE_BRAINTREE'].to_s.split(',').map(&:to_i))
   end
 
   def transaction_details
