@@ -5,13 +5,15 @@ class ReceiptMailer < ApplicationMailer
           reply_to: '"BPS Support" <support@bpsd9.org>',
           subject: 'Your receipt from Birmingham Power Squadron'
 
-  def receipt(payment, transaction)
+  # The recipient is the address the payer typed, passed in by the caller. A transaction created with
+  # a customer_id carries the vault customer's email, which isn't necessarily where the receipt goes.
+  def receipt(payment, transaction, email:)
     @transaction = transaction_details(transaction, payment&.promo_code&.code)
 
     @purchase_info = purchase_info(payment)
     @purchase_model = payment.parent_type
 
-    mail(to: @transaction[:email])
+    mail(to: email)
   end
 
   def self.paid(payment)
@@ -77,7 +79,6 @@ private
       id: transaction.id,
       date: transaction.created_at.strftime('%Y-%m-%d'),
       amount: transaction.amount,
-      email: transaction.customer_details.email,
       promo_code: promo_code,
       payment: {
         credit_card: card_details(transaction),

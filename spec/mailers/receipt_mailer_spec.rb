@@ -39,7 +39,7 @@ RSpec.describe ReceiptMailer do
     describe 'registration' do
       describe 'mail' do
         let(:payment) { create(:payment, parent: reg) }
-        let(:mail) { described_class.receipt(payment, transaction) }
+        let(:mail) { described_class.receipt(payment, transaction, email: user.email) }
 
         it 'renders the headers' do
           expect(mail).to contain_mail_headers(
@@ -54,6 +54,12 @@ RSpec.describe ReceiptMailer do
             'Transaction Receipt', 'Transaction information',
             'AMEX ending in **1234'
           )
+        end
+
+        it 'sends to the address it is given, not the transaction customer' do
+          mail = described_class.receipt(payment, transaction, email: 'other@example.com')
+
+          expect(mail.to).to eq(['other@example.com'])
         end
 
         context 'with PayPal' do
@@ -108,7 +114,7 @@ RSpec.describe ReceiptMailer do
       let(:payment) { create(:payment, parent: app) }
 
       describe 'mail' do
-        let(:mail) { described_class.receipt(payment, transaction) }
+        let(:mail) { described_class.receipt(payment, transaction, email: user.email) }
 
         it 'renders the headers' do
           expect(mail).to contain_mail_headers(
@@ -131,7 +137,7 @@ RSpec.describe ReceiptMailer do
       let(:payment) { create(:payment, parent: user) }
 
       describe 'mail' do
-        let(:mail) { described_class.receipt(payment, transaction) }
+        let(:mail) { described_class.receipt(payment, transaction, email: user.email) }
 
         it 'renders the headers' do
           expect(mail).to contain_mail_headers(

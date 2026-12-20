@@ -143,9 +143,9 @@ private
   end
 
   def send_receipt_email(transaction)
-    return if transaction.customer_details.email.blank?
+    return if @receipt.blank?
 
-    ReceiptMailer.receipt(@payment, transaction).deliver
+    ReceiptMailer.receipt(@payment, transaction, email: @receipt).deliver
   end
 
   # The browser only ever sees our own copy (D17); the exception and the gateway result go to Bugsnag.
