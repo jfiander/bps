@@ -116,8 +116,7 @@ RSpec.describe BraintreeController do
   end
 
   describe 'POST checkout' do
-    # Drop-in's client posts the serialized form field, so the email arrives as "email=...".
-    def checkout(nonce, email: 'email=payer%40example.com', token: self.token)
+    def checkout(nonce, email: 'payer@example.com', token: self.token)
       post(:checkout, params: { payment_method_nonce: nonce, token:, email: }, as: :json)
     end
 
@@ -206,8 +205,13 @@ RSpec.describe BraintreeController do
       end
     end
 
-    it 'raises when no email field is posted (today)' do
-      expect { checkout('fake-valid-nonce', email: nil) }.to raise_error(NoMethodError)
+    it 'charges without sending a receipt when no email is given (sandbox)', :aggregate_failures do
+      event.update(cost: 27)
+
+      expect { checkout('fake-valid-nonce', email: nil) }.to change { ActionMailer::Base.deliveries.count }.by(1)
+
+      expect(response).to have_http_status(:ok)
+      expect(payment.reload).to be_paid
     end
 
     it 'rejects an already paid payment as JSON instead of charging it', :aggregate_failures do

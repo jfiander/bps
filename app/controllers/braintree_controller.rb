@@ -69,7 +69,7 @@ private
   end
 
   def prepare_receipt_email
-    @receipt = cleanup_email(clean_params[:email])
+    @receipt = clean_params[:email].presence
   end
 
   def submit_transaction

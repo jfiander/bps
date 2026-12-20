@@ -82,10 +82,6 @@ private
     @payment.parent_type.in?(valid_payable_models.map(&:camelize))
   end
 
-  def cleanup_email(email)
-    URI.decode_www_form(email.gsub(/\Aemail=/, '')).flatten.first
-  end
-
   # Keyed by transaction status, plus the one gateway message that arrives without a transaction.
   def result_flash_for(key)
     {

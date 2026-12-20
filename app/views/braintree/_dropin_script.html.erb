@@ -73,7 +73,7 @@
           body: JSON.stringify({
             'payment_method_nonce': payload.nonce,
             'token': '<%= @token %>',
-            'email': $("#receipt-email").serialize()
+            'email': document.getElementById('receipt-email').value
           })
         })
           .then((res) => res.json().then((json) => ({ ok: res.ok, json })))
