@@ -15,8 +15,6 @@ class BraintreeController < ApplicationController
   )
   before_action :require_user, if: :user?, only: %i[index set_promo ask_to_pay checkout]
 
-  skip_before_action :verify_authenticity_token, only: [:checkout]
-
   def index; end
 
   def ask_to_pay; end
@@ -53,6 +51,14 @@ class BraintreeController < ApplicationController
   def terms; end
 
 private
+
+  # A missing or stale CSRF token on the checkout's JSON request gets the "page expired" message;
+  # page visits keep the application-wide redirect.
+  def handle_unverified_request
+    return super unless request.format.json?
+
+    render json: { status: 'failed', **nonce_hash }, status: :unprocessable_content
+  end
 
   def generate_client_token
     @client_token = Payment.client_token(user_id: current_user&.id)
