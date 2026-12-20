@@ -1,0 +1,206 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# Characterizes the checkout as it behaves with Drop-in, before the JS SDK migration changes it.
+# Examples marked "today" pin down behavior that later commits deliberately change.
+RSpec.describe BraintreeController do
+  before { generic_seo_and_ao }
+
+  let(:event) { create(:event, cost: 25) }
+  let(:registration) { create(:registration, event:, email: 'payer@example.com') }
+  let(:payment) { registration.payment }
+  let(:token) { payment.token }
+  let(:user) { create(:user) }
+
+  def disable_braintree
+    allow(ENV).to receive(:[]).and_call_original
+    allow(ENV).to receive(:[]).with('ENABLE_BRAINTREE').and_return('disabled')
+  end
+
+  describe 'GET index' do
+    it 'renders the checkout with a client token', :aggregate_failures do
+      get(:index, params: { token: })
+
+      expect(response).to have_http_status(:ok)
+      expect(assigns(:client_token)).to be_present
+      expect(assigns(:transaction_amount)).to eq('$25.00')
+    end
+
+    it 'redirects when the payment is not found', :aggregate_failures do
+      get(:index, params: { token: 'missing' })
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq('Payment not found.')
+    end
+
+    it 'redirects when there is no cost', :aggregate_failures do
+      event.update(cost: nil)
+
+      get(:index, params: { token: })
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:notice]).to eq('That has no cost.')
+    end
+
+    it 'redirects when the registration is past its payment cutoff', :aggregate_failures do
+      event.update(advance_payment: true, cutoff_at: 1.hour.ago)
+
+      get(:index, params: { token: })
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:notice]).to eq('That is not eligible to be paid.')
+    end
+
+    it 'treats a paid payment as not payable (today: the "already paid" message is unreachable)',
+       :aggregate_failures do
+      payment.paid!('already-paid')
+
+      get(:index, params: { token: })
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:notice]).to eq('That is not eligible to be paid.')
+    end
+
+    context 'when Braintree is disabled' do
+      before { disable_braintree }
+
+      it 'raises for an anonymous visitor (today: current_user is nil)' do
+        expect { get(:index, params: { token: }) }.to raise_error(NoMethodError)
+      end
+
+      it 'redirects a signed-in member', :aggregate_failures do
+        sign_in(user)
+
+        get(:index, params: { token: })
+
+        expect(response).to redirect_to(root_path)
+        expect(flash[:notice]).to eq("We're sorry, but payments are not currently enabled.")
+      end
+    end
+  end
+
+  describe 'GET ask_to_pay' do
+    it 'renders the checkout' do
+      get(:ask_to_pay, params: { token: })
+
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe 'GET set_promo' do
+    it 'attaches a usable promo code and shows the discounted amount', :aggregate_failures do
+      create(:promo_code, code: 'HALF', valid_at: 1.hour.ago, discount_type: 'percent', discount_amount: 50)
+
+      get(:set_promo, params: { token:, code: 'HALF' })
+
+      expect(response).to have_http_status(:ok)
+      expect(payment.reload.promo_code.code).to eq('HALF')
+      expect(assigns(:transaction_amount)).to eq('$12.50')
+    end
+
+    it 'creates an unusable promo code record from the GET without attaching it', :aggregate_failures do
+      expect { get(:set_promo, params: { token:, code: 'UNKNOWN' }) }.to change(PromoCode, :count).by(1)
+
+      expect(response).to have_http_status(:ok)
+      expect(payment.reload.promo_code).to be_nil
+    end
+  end
+
+  describe 'GET done' do
+    it 'renders the confirmation' do
+      get(:done, params: { token: })
+
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe 'POST checkout' do
+    # Drop-in's client posts the serialized form field, so the email arrives as "email=...".
+    def checkout(nonce, email: 'email=payer%40example.com')
+      post(:checkout, params: { payment_method_nonce: nonce, token:, email: }, as: :json)
+    end
+
+    def stub_sale(&)
+      allow(Payment).to receive(:find_by).and_return(payment)
+      allow(payment).to receive(:sale!, &)
+    end
+
+    def gateway_rejection
+      transaction = instance_double(Braintree::Transaction, status: 'gateway_rejected')
+      instance_double(Braintree::ErrorResult, success?: false, message: 'Gateway Rejected: fraud', errors: [],
+                                              transaction:)
+    end
+
+    context 'with a valid nonce (sandbox)' do
+      it 'charges the sandbox, marks the payment paid and sends the mails', :aggregate_failures do
+        expect { checkout('fake-valid-nonce') }.to change { ActionMailer::Base.deliveries.count }.by(2)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to eq('status' => 'ok', 'url' => transaction_complete_path(token:))
+        expect(payment.reload).to be_paid
+        expect(payment.transaction_id).to be_present
+      end
+
+      it 'charges the sandbox for a signed-in member', :aggregate_failures do
+        # A distinct amount: the sandbox rejects a repeat of the same card and amount as a duplicate.
+        event.update(cost: 26)
+        sign_in(user)
+
+        checkout('fake-valid-nonce')
+
+        expect(response).to have_http_status(:ok)
+        expect(payment.reload).to be_paid
+      end
+    end
+
+    context 'with a declined sale (sandbox)' do
+      # The sandbox declines amounts from 2000.00 to 2999.99; the fake "declined" nonces don't decline a sale.
+      before { event.update(cost: 2001) }
+
+      it 'renders the generic error script and leaves the payment unpaid', :aggregate_failures do
+        checkout('fake-valid-nonce')
+
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq('text/javascript')
+        expect(response.body).to include('There was a problem processing the transaction.', 'You have not been billed.')
+        expect(payment.reload).not_to be_paid
+      end
+    end
+
+    context 'when the gateway rejects the transaction' do
+      before { stub_sale { gateway_rejection } }
+
+      it 'renders the generic message (today: the status-keyed message is skipped)', :aggregate_failures do
+        checkout('fake-valid-nonce')
+
+        expect(response.media_type).to eq('text/javascript')
+        expect(response.body).to include('There was a problem processing the transaction.')
+        expect(response.body).not_to include('Please check the details and try again.')
+      end
+    end
+
+    context 'when the sale raises' do
+      before { stub_sale { raise StandardError, 'gateway down' } }
+
+      it 're-raises after rendering (today), leaving the payment unpaid', :aggregate_failures do
+        expect { checkout('fake-valid-nonce') }.to raise_error(StandardError, 'gateway down')
+
+        expect(payment.reload).not_to be_paid
+      end
+    end
+
+    it 'raises when no email field is posted (today)' do
+      expect { checkout('fake-valid-nonce', email: nil) }.to raise_error(NoMethodError)
+    end
+
+    it 'redirects an already paid payment instead of charging it', :aggregate_failures do
+      payment.paid!('already-paid')
+
+      checkout('fake-valid-nonce')
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:notice]).to eq('That is not eligible to be paid.')
+    end
+  end
+end
