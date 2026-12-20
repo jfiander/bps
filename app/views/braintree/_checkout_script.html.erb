@@ -52,6 +52,12 @@
       return Boolean(checkbox && checkbox.checked);
     }
 
+    // Rails omits the meta tag when forgery protection is off (the test environment).
+    function csrfToken() {
+      const meta = document.querySelector('meta[name="csrf-token"]');
+      return meta ? meta.content : '';
+    }
+
     // Returns a promise of true on success (the page then navigates to the receipt) or false.
     function submitNonce(nonce, save) {
       setBusy(true);
@@ -62,7 +68,7 @@
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
+          'X-CSRF-Token': csrfToken()
         },
         body: JSON.stringify({
           payment_method_nonce: nonce,
@@ -198,8 +204,11 @@
     }
 
     function setupPayPal(client) {
+      // The nonce lets the PayPal SDK's own inline scripts pass our Content Security Policy.
+      const sdkOptions = { vault: true, dataAttributes: { 'csp-nonce': config.cspNonce || '' } };
+
       return braintree.paypalCheckout.create({ client })
-        .then((paypalCheckout) => paypalCheckout.loadPayPalSDK({ vault: true }).then(() => paypalCheckout))
+        .then((paypalCheckout) => paypalCheckout.loadPayPalSDK(sdkOptions).then(() => paypalCheckout))
         .then((paypalCheckout) => paypal.Buttons({
           fundingSource: paypal.FUNDING.PAYPAL,
           style: { color: 'black', shape: 'rect', height: Math.min(55, Math.max(25, payButton.offsetHeight || 45)) },

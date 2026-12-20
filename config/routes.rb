@@ -325,6 +325,7 @@ Rails.application.routes.draw do
   get     '/pay/:token(/:code)',    to: 'braintree#set_promo',  as: 'set_promo_code'
   get     '/please_pay(/:token)',   to: 'braintree#ask_to_pay', as: 'ask_to_pay'
   post    '/checkout',              to: 'braintree#checkout'
+  post    '/csp-violation-report',  to: 'csp_reports#create'
   get     '/paid(/:token)',         to: 'braintree#done',       as: 'transaction_complete'
   get     '/paid_in_person/:token', to: 'user#paid_in_person',  as: 'paid_in_person'
   get     '/receipts',              to: 'user#receipts'

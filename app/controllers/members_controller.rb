@@ -11,6 +11,9 @@ class MembersController < ApplicationController
   include Members::Subscriptions
   include Members::GLYC
   include BraintreeHelper
+  include CheckoutSecurityPolicy
+
+  checkout_security_policy(only: :dues)
 
   secure!
   secure!(:admin, only: %i[admin glyc_members update_glyc_members])
