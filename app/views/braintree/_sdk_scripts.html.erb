@@ -1,0 +1,5 @@
+<%# braintree-web components, one pinned release. client must load first. Each tag carries the CSP
+    nonce: under strict-dynamic only nonced tags, and what they load, may run. %>
+<% %w[client hosted-fields paypal-checkout apple-pay vault-manager data-collector].each do |component| %>
+  <%= javascript_include_tag("https://js.braintreegateway.com/web/#{ENV.fetch('BRAINTREE_WEB_VERSION')}/js/#{component}.min.js", nonce: true) %>
+<% end %>

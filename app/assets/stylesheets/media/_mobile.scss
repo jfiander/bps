@@ -293,16 +293,39 @@
     width: 100%;
     max-width: 100%;
     margin: 0 auto;
-    padding: 0;
+    padding: 1em 0 0;
 
-    div#dropin-container {
+    div#payment-methods {
       width: 95%;
+      margin: 1em auto;
+
+      div.hosted-field-row.half {
+        width: 100%;
+        margin-right: 0;
+      }
     }
 
     input#receipt-email {
       max-width: 95%;
       height: 3em;
       margin-top: 0.5em;
+    }
+
+    // One column with even gaps: each list would otherwise wrap its pair onto two lines, leaving a
+    // wider gap between the lists than within them. Padding rather than margins, which don't
+    // collapse across the two lists here; the pair's outer spacing sits on the first and last list.
+    ul.policies {
+      display: block;
+      margin: 0;
+
+      li {
+        display: block;
+        margin: 0;
+        padding: 0.375em 0;
+      }
+
+      &:first-of-type { margin-top: 0.75em; }
+      &:last-of-type { margin-bottom: 0.75em; }
     }
   }
 

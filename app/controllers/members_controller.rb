@@ -11,6 +11,9 @@ class MembersController < ApplicationController
   include Members::Subscriptions
   include Members::GLYC
   include BraintreeHelper
+  include CheckoutSecurityPolicy
+
+  checkout_security_policy(only: :dues)
 
   secure!
   secure!(:admin, only: %i[admin glyc_members update_glyc_members])
@@ -25,8 +28,6 @@ class MembersController < ApplicationController
 
   before_action :list_minutes, only: %i[minutes find_minutes find_minutes_excom]
 
-  before_action :generate_client_token, only: :applied
-  before_action :block_duplicate_payments, only: :applied, if: :already_paid?
   before_action :reject_invalid_file, only: :upload_roster
 
   before_action :require_registered_user, only: %i[subscribe_registration unsubscribe_registration]

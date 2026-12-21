@@ -25,18 +25,16 @@ class Payment
         )
       end
 
-      def client_token(user_id: nil)
-        customer = customer(user_id)
-        opts = { customer_id: customer&.id }
-        opts[:options] = { verify_card: true } if opts[:customer_id].present?
-        gateway.client_token.generate(opts)
-      end
+      def client_token(user_id: nil) = gateway.client_token.generate(customer_id: customer_id_for(user_id))
 
       def create_result_hash(result)
         return success_hash if result.success?
 
         failed_hash(result)
       end
+
+      # The member's vault customer ID, creating the customer on first use; nil for anonymous payers.
+      def customer_id_for(user_id) = customer(user_id)&.id
 
     private
 
@@ -67,17 +65,15 @@ class Payment
       end
 
       def create_customer(user)
-        result = gateway.customer.create(
-          first_name: user.first_name, last_name: user.last_name,
-          email: user.email
-        )
+        result = gateway.customer.create(first_name: user.first_name, last_name: user.last_name, email: user.email)
 
-        if result.success?
-          user.update(customer_id: result.customer.id)
-        else
-          Rails.logger.debug result.errors
+        unless result.success?
+          Rails.logger.debug(result.errors)
+          return
         end
-        result&.customer
+
+        user.update(customer_id: result.customer.id)
+        result.customer
       end
 
       def success_hash
@@ -93,23 +89,22 @@ class Payment
       end
     end
 
-    def sale!(nonce, email: nil, user_id: nil, postal_code: nil)
-      self.class.gateway.transaction.sale(
-        transaction_options(
-          nonce, email: email, user_id: user_id, postal_code: postal_code
-        )
-      )
+    def sale!(nonce, **)
+      self.class.gateway.transaction.sale(transaction_options(nonce, **))
     end
 
-    def transaction_options(nonce, email: nil, user_id: nil, postal_code: nil)
+    # A signed-in member's sale is tied to their vault customer, and the payment method is stored
+    # there only when they asked for it. An anonymous payer's sale carries only the receipt email,
+    # which creates no customer. device_data is the fraud-screening blob from the client.
+    def transaction_options(nonce, email: nil, user_id: nil, device_data: nil, save_payment_method: false)
+      customer_id = self.class.customer_id_for(user_id)
+      save = save_payment_method.present? && customer_id.present?
       options = {
-        amount: amount,
-        payment_method_nonce: nonce,
-        options: braintree_options,
-        custom_fields: custom_fields(user_id)
+        amount:, payment_method_nonce: nonce, custom_fields: custom_fields(user_id), options: braintree_options(save:)
       }
-      options[:customer] = { email: email } if email.present?
-      options[:billing] = { postal_code: postal_code } if postal_code.present?
+      options[:customer_id] = customer_id if customer_id.present?
+      options[:customer] = { email: } if customer_id.blank? && email.present?
+      options[:device_data] = device_data if device_data.present?
 
       options
     end
@@ -126,12 +121,8 @@ class Payment
       { rails_payment_token: token, rails_user_id: user_id }
     end
 
-    def braintree_options
-      {
-        submit_for_settlement: true,
-        store_in_vault_on_success: true,
-        paypal: { description: purchase_subject }
-      }
+    def braintree_options(save:)
+      { submit_for_settlement: true, store_in_vault_on_success: save, paypal: { description: purchase_subject } }
     end
   end
 end

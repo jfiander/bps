@@ -2,6 +2,9 @@
 
 class MemberApplicationsController < ApplicationController
   include BraintreeHelper
+  include CheckoutSecurityPolicy
+
+  checkout_security_policy(only: :applied)
 
   secure!(:excom, only: %i[review approve])
 

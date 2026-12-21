@@ -372,10 +372,38 @@
   div#instructors .birmingham-blue { color: $old-glory-blue-desaturated; }
 
   div#payment-box {
+    // Inputs are light with dark text throughout the dark theme; the Hosted Fields iframes follow suit.
+    --hosted-field-color: #{$dark-gray};
     background-color: $dark-editor-background;
     border-color: $old-glory-blue;
 
-    div.braintree-methods--active { background-color: $dark-editor-background; }
+    div.hosted-field {
+      border-color: $old-glory-blue-desaturated;
+      background-color: $dark-text;
+    }
+
+    ul#payment-method-list {
+      border-color: $gray;
+      background-color: $dark-content-background;
+    }
+
+    li.method-option, div.method-body { border-color: $dark-gray; }
+
+    li.selected div.method-row { background-color: rgba($birmingham-blue-desaturated, 0.6); }
+
+    span.method-check {
+      --fa-primary-color: #{$dark-text};
+      --fa-secondary-color: #{$green-desaturated};
+    }
+
+    div#card-errors { background-color: $old-glory-red-desaturated; }
+
+    button.delete-method { background-color: $old-glory-red-desaturated; }
+
+    div.save-method {
+      border-color: $dark-gray;
+      background-color: rgba($birmingham-blue-desaturated, 0.3);
+    }
 
     div#payment-description { color: $dark-red; }
 
@@ -531,3 +559,8 @@
     &.permerror, &.error { color: $dark-red; }
   }
 }
+
+// Outside the media query on purpose: the checkout JS reads it in either scheme, so the Hosted Fields
+// text can follow a scheme change without recreating the fields. Dark text, because the dark theme
+// keeps inputs light.
+div#payment-box { --hosted-field-color-dark: #{$dark-gray}; }

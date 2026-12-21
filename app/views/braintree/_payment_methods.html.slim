@@ -1,0 +1,75 @@
+/ The payment-method picker: one row per way to pay, the chosen row highlighted and expanded. Card
+/ inputs are Braintree Hosted Fields: the #card-* containers are filled with Braintree's iframes, so
+/ no card data ever touches this page's DOM. Saved methods are inserted by the checkout script from
+/ the templates at the bottom.
+#payment-methods
+  h4.payment-methods-heading Choose a way to pay
+  ul#payment-method-list
+    li#card-option.method-option.selected data-method='card'
+      .method-row
+        label.method-select
+          input#method-card.visually-hidden type='radio' name='payment-method' value='card' checked=true
+          span.method-icon = FA::Icon.p('credit-card', style: :duotone)
+          span.method-name Card
+          span.method-check = FA::Icon.p('circle-check', style: :duotone)
+      .method-body
+        .hosted-field-row
+          label Name on card
+          #card-name.hosted-field
+        .hosted-field-row
+          label Card number
+          #card-number.hosted-field
+        .hosted-field-row.half
+          label Expiration
+          #card-expiration.hosted-field
+        .hosted-field-row.half
+          label CVV
+          #card-cvv.hosted-field
+        .hosted-field-row.half
+          label Postal code
+          #card-postal-code.hosted-field
+        #card-errors hidden=true
+        / Starts in the card block, the default selection; the script moves it to PayPal's when needed.
+        - if current_user.present?
+          .save-method
+            = check_box_tag :save_payment_method, '1', false, id: 'save-payment-method'
+            = label_tag 'save-payment-method', 'Save this payment method for next time'
+    li#paypal-option.method-option data-method='paypal'
+      .method-row
+        label.method-select
+          input#method-paypal.visually-hidden type='radio' name='payment-method' value='paypal'
+          span.method-icon = FA::Icon.p('paypal', style: :brands)
+          span.method-name PayPal
+          span.method-check = FA::Icon.p('circle-check', style: :duotone)
+      .method-body hidden=true
+        #paypal-button
+        #paypal-summary hidden=true
+    li#apple-pay-option.method-option data-method='applePay' hidden=true
+      .method-row
+        label.method-select
+          input#method-apple-pay.visually-hidden type='radio' name='payment-method' value='applePay'
+          span.method-icon = FA::Icon.p('apple-pay', style: :brands)
+          span.method-name Apple Pay
+          span.method-check = FA::Icon.p('circle-check', style: :duotone)
+      .method-body hidden=true
+        button#apple-pay-button.apple-pay-button type='button' aria-label='Pay with Apple Pay'
+        p.apple-pay-note This page will submit automatically once you have approved the purchase on your device.
+  template#saved-method-template
+    li.method-option.saved-method data-method='saved'
+      .method-row
+        label.method-select
+          input.visually-hidden type='radio' name='payment-method'
+          span.method-icon
+          span.method-name
+          span.method-check = FA::Icon.p('circle-check', style: :duotone)
+        button.delete-method type='button' Remove
+  template#method-icon-templates
+    span data-icon='visa' = FA::Icon.p('cc-visa', style: :brands)
+    span data-icon='mastercard' = FA::Icon.p('cc-mastercard', style: :brands)
+    span data-icon='american-express' = FA::Icon.p('cc-amex', style: :brands)
+    span data-icon='discover' = FA::Icon.p('cc-discover', style: :brands)
+    span data-icon='jcb' = FA::Icon.p('cc-jcb', style: :brands)
+    span data-icon='paypal' = FA::Icon.p('paypal', style: :brands)
+    span data-icon='generic' = FA::Icon.p('credit-card', style: :duotone)
+  template#pay-spinner-template
+    span#pay-button-spinner = FA::Icon.p('spinner', style: :duotone, fa: 'spin-pulse')

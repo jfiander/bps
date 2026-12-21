@@ -8,19 +8,6 @@ div#payment-box {
   border: thin solid $black;
 }
 
-div#dropin-container {
-  // max-width: 30em;
-  margin: 1em auto;
-}
-
-div.braintree-heading[role="button"] {
-  @include medium-button;
-  top: -6px;
-  font-family: Arial;
-  font-weight: normal;
-  text-decoration: none;
-}
-
 ul.policies {
   display: inline-block;
   padding: 0;
@@ -74,23 +61,9 @@ button#pay-button {
   width: 35%;
 }
 
-div.braintree-heading {
-  font-weight: bold;
-}
-
-div.braintree-method__check-container::before {
-  display: none;
-}
-
 div.terms {
   padding: 0 0.5em;
   text-align: left;
-}
-
-div#apple-pay-instructions {
-  display: none;
-  margin-top: 1em;
-  font-style: italic;
 }
 
 .apple-pay-button {
@@ -98,9 +71,213 @@ div#apple-pay-instructions {
   height: 45px;
 }
 
-div#dropin-errors {
+div#checkout-errors {
   display: none;
   margin-top: 1em;
   font-weight: bold;
   font-style: italic;
+}
+
+// The braintree-web checkout. Braintree's iframes fill the .hosted-field containers; everything
+// around them is styled here, the text inside them only through the styles the JS passes at create,
+// which reads the --hosted-field-color custom properties.
+div#payment-box {
+  --hosted-field-color: #{$old-glory-blue};
+
+  [hidden] { display: none !important; }
+}
+
+div#payment-methods {
+  margin: 1em 0;
+  text-align: left;
+
+  h4.payment-methods-heading { margin: 0 0 0.5em; }
+
+  // One row per way to pay; the chosen row is tinted, shows a check and expands its body below.
+  ul#payment-method-list {
+    @include border-radius;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    border: thin solid $gray;
+    background-color: $white;
+    list-style: none;
+
+    li.method-option {
+      margin: 0;
+      padding: 0;
+      border-top: thin solid $light-gray;
+
+      &:first-child { border-top: none; }
+    }
+  }
+
+  div.method-row {
+    display: flex;
+    align-items: center;
+  }
+
+  label.method-select {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.75em;
+    padding: 0.75em 1em;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  li.selected div.method-row { background-color: rgba($birmingham-blue, 0.12); }
+
+  // The rows at the ends share the list's rounded corners, so tints and focus rings follow them.
+  li:first-child div.method-row { @include border-radius(0.5em 0.5em 0 0); }
+  li:last-child:not(.selected) div.method-row { @include border-radius(0 0 0.5em 0.5em); }
+
+  // A focus ring for keyboard users only, on the whole row; a mouse click draws nothing.
+  div.method-row:has(input:focus-visible) {
+    outline: 2px solid $birmingham-blue;
+    outline-offset: -2px;
+  }
+
+  span.method-icon {
+    flex-shrink: 0;
+    width: 2em;
+    font-size: 1.4em;
+    text-align: center;
+  }
+
+  span.method-name { flex: 1; }
+
+  // A green disk with a white check: the duotone icon draws the check on its primary
+  // layer and the disk on its secondary, which Font Awesome would otherwise fade to 40%.
+  span.method-check {
+    visibility: hidden;
+    --fa-primary-color: #{$white};
+    --fa-secondary-color: #{$green};
+    --fa-secondary-opacity: 1;
+  }
+
+  li.selected span.method-check { visibility: visible; }
+
+  button.delete-method {
+    @include medium-button($old-glory-red);
+    margin: 0 1em 0 0;
+    padding: 0.2em 0.75em;
+    font-size: 0.8em;
+    cursor: pointer;
+  }
+
+  div.method-body {
+    padding: 1em;
+    border-top: thin solid $light-gray;
+  }
+
+  li[data-method='paypal'] div.method-body, li[data-method='applePay'] div.method-body { text-align: center; }
+
+  div.hosted-field-row {
+    display: inline-block;
+    vertical-align: top;
+    width: 100%;
+    margin-bottom: 0.75em;
+
+    &.half {
+      width: 32%;
+      margin-right: 1%;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 0.25em;
+      font-size: 0.9em;
+    }
+  }
+
+  div.hosted-field {
+    @include border-radius;
+    height: 2.5em;
+    padding: 0 0.5em;
+    border: thin solid $old-glory-blue;
+    background-color: $white;
+
+    &.braintree-hosted-fields-focused {
+      border-color: $birmingham-blue;
+      box-shadow: 0 0 4px $birmingham-blue;
+    }
+
+    &.braintree-hosted-fields-invalid { border-color: $old-glory-red; }
+    &.braintree-hosted-fields-valid { border-color: $green; }
+  }
+
+  // An edge-to-edge bar in the Remove button's colours, like the save band that follows it; flush with
+  // the bottom of the block when there is no band (a signed-out payer).
+  div#card-errors {
+    margin: 1em -1em 0;
+    padding: 0.5em 1em;
+    color: $white;
+    background-color: $old-glory-red;
+    font-weight: bold;
+    text-align: center;
+
+    &:last-child { margin-bottom: -1em; }
+  }
+
+  div#paypal-button {
+    max-width: 20em;
+    margin: 0 auto;
+  }
+
+  div#paypal-summary {
+    margin-top: 0.5em;
+    font-weight: bold;
+  }
+
+  button.apple-pay-button {
+    display: block;
+    margin: 0 auto;
+  }
+
+  p.apple-pay-note {
+    margin: 0.75em 0 0;
+    font-style: italic;
+  }
+
+  // A caption-like band at the foot of the card or PayPal block; the script moves it to whichever
+  // is selected and hides it for saved methods and Apple Pay.
+  div.save-method {
+    margin: 1em -1em -1em;
+    padding: 0.75em 1em;
+    border-top: thin solid $light-gray;
+    background-color: rgba($birmingham-blue, 0.06);
+    text-align: center;
+
+    input { margin-right: 0.5em; }
+  }
+
+  div#card-errors:not([hidden]) + div.save-method {
+    margin-top: 0;
+    border-top: none;
+  }
+}
+
+@supports (-webkit-appearance: -apple-pay-button) {
+  .apple-pay-button {
+    -webkit-appearance: -apple-pay-button;
+    -apple-pay-button-type: plain;
+    -apple-pay-button-style: black;
+    border: none;
+    cursor: pointer;
+  }
+}
+
+// Keeps a control usable by keyboard and assistive tech while a styled label stands in for it.
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }

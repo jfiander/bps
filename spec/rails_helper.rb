@@ -7,6 +7,7 @@ require File.expand_path('../config/environment', __dir__)
 # Prevent database truncation if the environment is production
 abort('The Rails environment is running in production mode!') if Rails.env.production?
 require 'rspec/rails'
+require 'capybara-screenshot/rspec'
 require 'factory_bot'
 # Add additional requires below this line. Rails is not loaded until this point!
 
@@ -40,6 +41,8 @@ include ViewHelper
 ActiveRecord::Migration.maintain_test_schema!
 
 require_relative('aws_stub_responses')
+require_relative('features/support/capybara_configuration')
+require_relative('features/support/capybara_chrome_reset')
 
 # Stub BPS::SMS#create_topic for specs. Reference the constant first so
 # zeitwerk loads the real class before we reopen it — under zeitwerk,
@@ -62,6 +65,8 @@ RSpec.configure do |config|
   config.fixture_paths = [Rails.root.join('spec/fixtures')]
 
   config.include Devise::Test::ControllerHelpers, type: :controller
+  config.include Devise::Test::IntegrationHelpers, type: :request
+  config.include Devise::Test::IntegrationHelpers, type: :feature
   config.include FactoryBot::Syntax::Methods
 
   config.fuubar_progress_bar_options = {
@@ -88,6 +93,20 @@ RSpec.configure do |config|
   # The different available types are documented in the features, such as in
   # https://relishapp.com/rspec/rspec-rails/docs
   config.infer_spec_type_from_file_location!
+
+  # Feature specs drive the real pages in a browser (CapybaraConfiguration), as in the usps repos.
+  config.define_derived_metadata(file_path: %r{spec/features/}) { |metadata| metadata[:js] = true }
+  config.before(:all, :js) { Capybara.current_driver = Capybara.javascript_driver }
+  config.after(:all, :js) { Capybara.use_default_driver }
+
+  # The browser gets the real CSRF token flow: the test environment otherwise turns protection off,
+  # and Rails then leaves the csrf meta tag out of the page.
+  config.around(:each, :js) do |example|
+    ActionController::Base.allow_forgery_protection = true
+    example.run
+  ensure
+    ActionController::Base.allow_forgery_protection = false
+  end
 
   # Filter lines from Rails gems in backtraces.
   config.filter_rails_from_backtrace!

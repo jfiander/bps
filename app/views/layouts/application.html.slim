@@ -4,13 +4,16 @@ html lang='en'
     title = @title
     = csrf_meta_tags
     = stylesheet_link_tag 'application', media: 'all'
-    = javascript_include_tag 'application'
+    = javascript_include_tag 'application', nonce: true
     meta name='description' content=(@site_description)
     meta name='keywords' content=(@site_keywords)
     meta name='viewport' content='width=device-width, initial-scale=1.0'
     = render('application/icons')
-    = FA::Link.kit(ENV['FONTAWESOME_KIT'])
-    - if BPS::Application.deployed?
+    / The kit reuses this nonce on the script and style elements it injects, which the checkout
+    / pages' Content Security Policy requires. The attribute is omitted on pages without a policy.
+    script src="https://kit.fontawesome.com/#{ENV['FONTAWESOME_KIT']}.js" async=true nonce=content_security_policy_nonce
+    / Checkout pages carry no analytics: fewer third-party scripts where cards are entered.
+    - if BPS::Application.deployed? && !@checkout_page
       = render 'application/trackers/analytics', keys: ENV.select { |k, _| k.match?(/\AGA_TRACKING_ID/) }.values
     = yield :head
   body

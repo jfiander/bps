@@ -1,4 +1,14 @@
-#payment-box
+/ Everything the checkout JS needs from the server travels as data attributes, never as ERB inside JS.
+#payment-box[
+  data-client-token=@client_token
+  data-amount=number_with_precision(@payment.amount, precision: 2)
+  data-checkout-url=checkout_path
+  data-token=@token
+  data-can-vault=current_user.present?.to_s
+  data-display-name='Birmingham Power Squadron'
+  data-purchase-subject=@purchase_subject
+  data-csp-nonce=content_security_policy_nonce
+]
   #payment-description
     ' You are about to pay
     .amount = @transaction_amount
@@ -28,10 +38,10 @@
                 li = reg.display_name
   = render 'braintree/promo_code'
   = form_tag checkout_path, id: 'checkout', method: :post
-    #dropin-container
+    = render 'braintree/payment_methods'
     = label_tag :email, 'Send receipt to:'
     br
-    = email_field_tag :email, @receipt, id: 'receipt-email', placeholder: 'Enter your email address to get a receipt', data: { 'braintree-name' => 'email' }
+    = email_field_tag :email, @receipt, id: 'receipt-email', placeholder: 'Email address', data: { 'braintree-name' => 'email' }
   - if @purchase_info[:price_comment].present?
     .information.red
       = @purchase_info[:price_comment]
@@ -39,11 +49,10 @@
       ' Please
       = mail_to('payments@bpsd9.org', 'contact us', target: :_blank)
       |  if the above price is not correct.
-  #dropin-errors.red-background
+  #checkout-errors.red-background
     | There was a problem submitting the transaction.
     br
     | Please try again with a different payment method.
-  #apple-pay-instructions.apple-pay This page will submit automatically once you have approved the Apple Pay purchase on your device.
   button#pay-button.not-apple-pay data-amount=(@transaction_amount) Pay #{@transaction_amount}
   .information.not-apple-pay Don't worry if you click twice – only the first click will be processed.
   ul.policies
@@ -57,4 +66,5 @@
     = link_to("https://www.securitymetrics.com/site_certificate?#{ENV.fetch('SECURITY_METRICS_TOKEN')}", target: :blank, rel: 'noopener noreferrer') do
       = image_tag('https://www.securitymetrics.com/portal/app/ngsm/assets/img/GreyContent_PCI_Validation_White_Rec.png', alt: 'SecurityMetrics PCI validated')
 
-  = render 'braintree/dropin_script'
+  = render 'braintree/sdk_scripts'
+  = render 'braintree/checkout_script'

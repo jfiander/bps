@@ -3,3 +3,8 @@
   = text_field_tag :code, @purchase_info[:promo_code], class: 'center', placeholder: 'Promo Code'
   button#promo-code.medium Update
   br
+  script nonce=content_security_policy_nonce
+    | document.getElementById('promo-code').addEventListener('click', function () {
+    |   const code = encodeURIComponent(document.getElementById('code').value);
+    |   window.location = '/pay/' + document.getElementById('token').value + '/' + code;
+    | });

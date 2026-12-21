@@ -52,8 +52,6 @@ jobs:
       ENABLE_BRAINTREE: ${{ secrets.ENABLE_BRAINTREE }}
       EXCOM_MEET_ID: ${{ secrets.EXCOM_MEET_ID }}
       EXCOM_MEET_SIGNATURE: ${{ secrets.EXCOM_MEET_SIGNATURE }}
-      FB_TRACK_REGISTRATIONS: ${{ secrets.FB_TRACK_REGISTRATIONS }}
-      FB_TRACK_PAYMENTS: ${{ secrets.FB_TRACK_PAYMENTS }}
       CF_BASE_HOST: ${{ secrets.CF_BASE_HOST }}
       BUCKET_PREFIX: ${{ secrets.BUCKET_PREFIX }}
       FONTAWESOME_KIT: ${{ secrets.FONTAWESOME_KIT }}
@@ -127,6 +125,7 @@ jobs:
       BRAINTREE_MERCHANT_ID: ${{ secrets.BRAINTREE_MERCHANT_ID }}
       BRAINTREE_PRIVATE_KEY: ${{ secrets.BRAINTREE_PRIVATE_KEY }}
       BRAINTREE_PUBLIC_KEY: ${{ secrets.BRAINTREE_PUBLIC_KEY }}
+      BRAINTREE_WEB_VERSION: 3.148.0
       BUGSNAG_KEY: ${{ secrets.BUGSNAG_KEY }}
       CALENDARS: ${{ secrets.CALENDARS }}
       CF_ENC_IV: ${{ secrets.CF_ENC_IV }}
@@ -136,8 +135,6 @@ jobs:
       ENABLE_BRAINTREE: ${{ secrets.ENABLE_BRAINTREE }}
       EXCOM_MEET_ID: ${{ secrets.EXCOM_MEET_ID }}
       EXCOM_MEET_SIGNATURE: ${{ secrets.EXCOM_MEET_SIGNATURE }}
-      FB_TRACK_REGISTRATIONS: ${{ secrets.FB_TRACK_REGISTRATIONS }}
-      FB_TRACK_PAYMENTS: ${{ secrets.FB_TRACK_PAYMENTS }}
       CF_BASE_HOST: ${{ secrets.CF_BASE_HOST }}
       BUCKET_PREFIX: ${{ secrets.BUCKET_PREFIX }}
       FONTAWESOME_KIT: ${{ secrets.FONTAWESOME_KIT }}

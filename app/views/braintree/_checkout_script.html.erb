@@ -1,0 +1,382 @@
+<%= javascript_tag nonce: true do %>
+  (function () {
+    const box = document.getElementById('payment-box');
+    const config = box.dataset;
+    const payButton = document.getElementById('pay-button');
+    const payForm = document.getElementById('checkout');
+    const errorBox = document.getElementById('checkout-errors');
+    const methodList = document.getElementById('payment-method-list');
+    const options = {
+      applePay: document.getElementById('apple-pay-option'),
+      card: document.getElementById('card-option'),
+      paypal: document.getElementById('paypal-option')
+    };
+    const saveMethod = document.querySelector('#payment-methods .save-method');
+    const notApplePay = Array.from(document.querySelectorAll('#payment-box .not-apple-pay'));
+    const cardErrors = document.getElementById('card-errors');
+    const paypalSummary = document.getElementById('paypal-summary');
+    const cardFields = ['cardholderName', 'number', 'expirationDate', 'cvv', 'postalCode'];
+    const cardContainers = {
+      cardholderName: '#card-name', number: '#card-number', expirationDate: '#card-expiration',
+      cvv: '#card-cvv', postalCode: '#card-postal-code'
+    };
+    const state = { method: 'card', savedNonce: null, paypalNonce: null, deviceData: null, hostedFields: null, busy: false };
+
+    function show(element, visible) { if (element) { element.hidden = !visible; } }
+
+    // Codes and messages only: never payloads, tokens or anything the customer typed.
+    function logError(label, error) {
+      console.error('Checkout: ' + label, error && error.code, error && error.message);
+    }
+
+    function setBusy(busy) {
+      state.busy = busy;
+      payButton.disabled = busy;
+      if (busy) {
+        payButton.innerHTML = 'Paying...';
+        payButton.appendChild(document.getElementById('pay-spinner-template').content.cloneNode(true));
+      } else {
+        payButton.innerHTML = 'Pay ' + payButton.dataset.amount;
+      }
+    }
+
+    function showFailure(json) {
+      setBusy(false);
+      if (json.alert) { $('#alert').html(json.alert).removeClass('hide'); }
+      if (json.error) { $('#error').html(json.error).removeClass('hide'); }
+      errorBox.style.display = 'block';
+    }
+
+    function saveRequested() {
+      const checkbox = document.getElementById('save-payment-method');
+      return Boolean(checkbox && checkbox.checked);
+    }
+
+    // Rails omits the meta tag when forgery protection is off (the test environment).
+    function csrfToken() {
+      const meta = document.querySelector('meta[name="csrf-token"]');
+      return meta ? meta.content : '';
+    }
+
+    // Returns a promise of true on success (the page then navigates to the receipt) or false.
+    function submitNonce(nonce, save) {
+      setBusy(true);
+      errorBox.style.display = 'none';
+
+      return fetch(config.checkoutUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-CSRF-Token': csrfToken()
+        },
+        body: JSON.stringify({
+          payment_method_nonce: nonce,
+          device_data: state.deviceData,
+          save_payment_method: save,
+          token: config.token,
+          email: document.getElementById('receipt-email').value
+        })
+      })
+        .then((res) => res.json().then((json) => ({ ok: res.ok, json })))
+        .then(({ ok, json }) => {
+          if (!ok) { showFailure(json); return false; }
+
+          payButton.innerHTML = 'Payment complete!';
+          window.location = json.url;
+          return true;
+        })
+        .catch(() => { showFailure({}); return false; });
+    }
+
+    // Derives everything from the checked radio: which row is highlighted and expanded, whether the
+    // save checkbox applies, and whether our Pay button or the Apple Pay sheet does the paying.
+    function selectMethod() {
+      const checked = box.querySelector('input[name="payment-method"]:checked');
+      if (!checked) { return; }
+
+      const value = checked.value;
+      state.method = value.startsWith('saved:') ? 'saved' : value;
+      state.savedNonce = state.method === 'saved' ? value.slice('saved:'.length) : null;
+
+      methodList.querySelectorAll('li.method-option').forEach((row) => {
+        const selected = row.contains(checked);
+        row.classList.toggle('selected', selected);
+        const body = row.querySelector('.method-body');
+        if (body) { body.hidden = !selected; }
+      });
+
+      // The save checkbox lives at the foot of the card or PayPal block, whichever is selected.
+      const savable = state.method === 'card' || state.method === 'paypal';
+      if (saveMethod && savable) {
+        options[state.method].querySelector('.method-body').appendChild(saveMethod);
+      }
+      show(saveMethod, savable);
+
+      const applePay = state.method === 'applePay';
+      payButton.hidden = applePay;
+      notApplePay.forEach((element) => { element.hidden = applePay; });
+
+      const waitingForPayPal = state.method === 'paypal' && !state.paypalNonce;
+      payButton.disabled = state.busy || waitingForPayPal;
+      payButton.title = waitingForPayPal ? 'Approve the payment with PayPal first' : '';
+    }
+
+    function choose(radio) {
+      radio.checked = true;
+      selectMethod();
+    }
+
+    box.addEventListener('change', (event) => {
+      if (event.target.name === 'payment-method') { selectMethod(); }
+    });
+
+    function setupDataCollector(client) {
+      return braintree.dataCollector.create({ client })
+        .then((collector) => { state.deviceData = collector.deviceData; })
+        .catch((error) => logError('data collector', error));
+    }
+
+    function applyColorScheme(hostedFields, media) {
+      cardFields.forEach((field) => {
+        if (media.matches) { hostedFields.addClass(field, 'dark'); } else { hostedFields.removeClass(field, 'dark'); }
+      });
+    }
+
+    function setupHostedFields(client) {
+      const boxStyle = getComputedStyle(box);
+      const color = boxStyle.getPropertyValue('--hosted-field-color').trim() || boxStyle.color;
+      const darkColor = boxStyle.getPropertyValue('--hosted-field-color-dark').trim() || color;
+
+      return braintree.hostedFields.create({
+        client,
+        styles: {
+          'input': { 'font-size': '16px', 'font-family': getComputedStyle(document.body).fontFamily, color },
+          'input.dark': { color: darkColor },
+          '::placeholder': { color: '#8a8a8a' }
+        },
+        fields: {
+          cardholderName: { container: cardContainers.cardholderName, placeholder: 'Name as it appears on the card', internalLabel: 'Name on card' },
+          number: { container: cardContainers.number, placeholder: 'Card number', maskInput: { showLastFour: true }, internalLabel: 'Card number' },
+          expirationDate: { container: cardContainers.expirationDate, placeholder: 'MM / YY', internalLabel: 'Expiration date' },
+          cvv: { container: cardContainers.cvv, placeholder: 'CVV', type: 'password', internalLabel: 'Security code' },
+          postalCode: { container: cardContainers.postalCode, placeholder: 'Postal code', internalLabel: 'Postal code' }
+        }
+      })
+        .then((hostedFields) => {
+          state.hostedFields = hostedFields;
+          hostedFields.setAttribute({ field: 'cardholderName', attribute: 'aria-required', value: true });
+          hostedFields.on('inputSubmitRequest', () => payButton.click());
+          hostedFields.on('focus', () => choose(document.getElementById('method-card')));
+
+          const darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
+          applyColorScheme(hostedFields, darkScheme);
+          darkScheme.addEventListener('change', () => applyColorScheme(hostedFields, darkScheme));
+        })
+        .catch((error) => {
+          logError('hosted fields', error);
+          show(options.card, false);
+          choose(document.getElementById('method-paypal'));
+        });
+    }
+
+    function showCardError(error) {
+      if (error.code === 'HOSTED_FIELDS_FIELDS_INVALID') {
+        (error.details.invalidFieldKeys || []).forEach((field) => {
+          document.querySelector(cardContainers[field]).classList.add('braintree-hosted-fields-invalid');
+        });
+        cardErrors.textContent = 'Please check the highlighted card details.';
+      } else if (error.code === 'HOSTED_FIELDS_FIELDS_EMPTY') {
+        cardErrors.textContent = 'Please fill in your card details.';
+      } else {
+        logError('card tokenize', error);
+        cardErrors.textContent = 'There was a problem with your card details. Please try again.';
+      }
+      show(cardErrors, true);
+    }
+
+    function payWithCard() {
+      show(cardErrors, false);
+
+      return state.hostedFields.tokenize()
+        .then((payload) => submitNonce(payload.nonce, saveRequested()))
+        .catch(showCardError);
+    }
+
+    function setupPayPal(client) {
+      // The nonce lets the PayPal SDK's own inline scripts pass our Content Security Policy.
+      const sdkOptions = { vault: true, dataAttributes: { 'csp-nonce': config.cspNonce || '' } };
+
+      return braintree.paypalCheckout.create({ client })
+        .then((paypalCheckout) => paypalCheckout.loadPayPalSDK(sdkOptions).then(() => paypalCheckout))
+        .then((paypalCheckout) => paypal.Buttons({
+          fundingSource: paypal.FUNDING.PAYPAL,
+          style: { color: 'black', shape: 'rect', height: Math.min(55, Math.max(25, payButton.offsetHeight || 45)) },
+          createBillingAgreement: () => paypalCheckout.createPayment({
+            flow: 'vault', billingAgreementDescription: config.purchaseSubject
+          }),
+          // vault: false, because a customer-ID client token would otherwise save the account; the
+          // server decides whether to store it.
+          onApprove: (approval) => paypalCheckout.tokenizePayment(Object.assign({}, approval, { vault: false }))
+            .then((payload) => {
+              state.paypalNonce = payload.nonce;
+              paypalSummary.textContent = 'PayPal: ' + payload.details.email;
+              show(paypalSummary, true);
+              choose(document.getElementById('method-paypal'));
+            }),
+          onCancel: () => {
+            state.paypalNonce = null;
+            show(paypalSummary, false);
+            selectMethod();
+          },
+          onError: (error) => {
+            logError('paypal', error);
+            showFailure({ alert: 'PayPal could not complete the approval.', error: 'Please try again, or choose another payment method.' });
+          }
+        }).render('#paypal-button'))
+        .catch((error) => {
+          logError('paypal checkout', error);
+          show(options.paypal, false);
+        });
+    }
+
+    function applePayAvailable() {
+      return Boolean(window.ApplePaySession && ApplePaySession.supportsVersion(3) && ApplePaySession.canMakePayments());
+    }
+
+    // Everything through session.begin() must run synchronously in the click handler.
+    function startApplePay(applePay) {
+      if (state.busy) { return; }
+
+      const request = applePay.createPaymentRequest({ total: { label: config.displayName, amount: config.amount } });
+      const session = new ApplePaySession(3, request);
+
+      session.onvalidatemerchant = (event) => {
+        applePay.performValidation({ validationURL: event.validationURL, displayName: config.displayName })
+          .then((merchantSession) => session.completeMerchantValidation(merchantSession))
+          .catch((error) => {
+            logError('apple pay validation', error);
+            session.abort();
+          });
+      };
+
+      session.onpaymentauthorized = (event) => {
+        applePay.tokenize({ token: event.payment.token })
+          .then((payload) => submitNonce(payload.nonce, false))
+          .then((ok) => session.completePayment(ok ? ApplePaySession.STATUS_SUCCESS : ApplePaySession.STATUS_FAILURE))
+          .catch((error) => {
+            logError('apple pay tokenize', error);
+            session.completePayment(ApplePaySession.STATUS_FAILURE);
+            setBusy(false);
+          });
+      };
+
+      session.oncancel = () => setBusy(false);
+
+      session.begin();
+    }
+
+    function setupApplePay(client) {
+      if (!applePayAvailable()) { return Promise.resolve(); }
+
+      return braintree.applePay.create({ client })
+        .then((applePay) => {
+          show(options.applePay, true);
+          document.getElementById('apple-pay-button').addEventListener('click', () => startApplePay(applePay));
+        })
+        .catch((error) => logError('apple pay', error));
+    }
+
+    function savedMethodLabel(method) {
+      if (method.type === 'PayPalAccount') { return 'PayPal: ' + method.details.email; }
+
+      return method.details.cardType + ' ending in ' + method.details.lastFour;
+    }
+
+    function methodIcon(method) {
+      const icons = document.getElementById('method-icon-templates').content;
+      const key = method.type === 'PayPalAccount' ? 'paypal' : String(method.details.cardType).toLowerCase().replace(/\s+/g, '-');
+      const icon = icons.querySelector('[data-icon="' + key + '"]') || icons.querySelector('[data-icon="generic"]');
+
+      return icon.cloneNode(true);
+    }
+
+    // Saved methods go above the card row, built from the server-rendered template.
+    function renderSavedMethod(vaultManager, method, index) {
+      const row = document.getElementById('saved-method-template').content.firstElementChild.cloneNode(true);
+      const radio = row.querySelector('input');
+      radio.id = 'saved-method-' + index;
+      radio.value = 'saved:' + method.nonce;
+      row.querySelector('.method-icon').appendChild(methodIcon(method));
+      row.querySelector('.method-name').textContent = savedMethodLabel(method);
+
+      const remove = row.querySelector('.delete-method');
+      remove.setAttribute('aria-label', 'Remove ' + savedMethodLabel(method));
+      remove.addEventListener('click', () => {
+        if (!window.confirm('Remove ' + savedMethodLabel(method) + '?')) { return; }
+
+        vaultManager.deletePaymentMethod(method.nonce)
+          .then(() => {
+            const wasSelected = radio.checked;
+            row.remove();
+            if (wasSelected) { choose(document.getElementById('method-card')); }
+          })
+          .catch((error) => logError('delete saved method', error));
+      });
+
+      methodList.insertBefore(row, options.card);
+      return radio;
+    }
+
+    function renderSavedMethods(vaultManager, methods) {
+      if (!methods.length) { return; }
+
+      const radios = methods.map((method, index) => renderSavedMethod(vaultManager, method, index));
+      choose(radios[0]);
+    }
+
+    function setupVaultManager(client) {
+      if (config.canVault !== 'true') { return Promise.resolve(); }
+
+      return braintree.vaultManager.create({ client })
+        .then((vaultManager) => vaultManager.fetchPaymentMethods({ defaultFirst: true })
+          .then((methods) => renderSavedMethods(vaultManager, methods)))
+        .catch((error) => logError('vault manager', error));
+    }
+
+    payForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      payButton.click();
+    });
+
+    payButton.addEventListener('click', (event) => {
+      event.preventDefault();
+      if (state.busy) { return; }
+
+      errorBox.style.display = 'none';
+      if (state.method === 'saved' && state.savedNonce) { submitNonce(state.savedNonce, false); return; }
+      if (state.method === 'paypal') {
+        if (state.paypalNonce) { submitNonce(state.paypalNonce, saveRequested()); return; }
+        showFailure({ alert: 'Please approve the payment with PayPal first.' });
+        return;
+      }
+      if (state.hostedFields) { payWithCard(); return; }
+
+      showFailure({});
+    });
+
+    braintree.client.create({ authorization: config.clientToken })
+      .then((client) => Promise.all([
+        setupDataCollector(client),
+        setupHostedFields(client),
+        setupPayPal(client),
+        setupApplePay(client),
+        setupVaultManager(client)
+      ]))
+      .then(() => selectMethod())
+      .catch((error) => {
+        logError('client', error);
+        showFailure({ alert: 'The payment form could not be loaded.', error: 'Please refresh the page and try again.' });
+      });
+  })();
+<% end %>
