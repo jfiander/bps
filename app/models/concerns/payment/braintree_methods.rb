@@ -25,12 +25,7 @@ class Payment
         )
       end
 
-      def client_token(user_id: nil)
-        customer = customer(user_id)
-        opts = { customer_id: customer&.id }
-        opts[:options] = { verify_card: true } if opts[:customer_id].present?
-        gateway.client_token.generate(opts)
-      end
+      def client_token(user_id: nil) = gateway.client_token.generate(customer_id: customer_id_for(user_id))
 
       def create_result_hash(result)
         return success_hash if result.success?

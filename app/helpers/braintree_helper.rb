@@ -27,9 +27,6 @@ private
     params.permit(:payment_method_nonce, :token, :email, :code, :device_data, :save_payment_method)
   end
 
-  # Staging-only escape hatch while Drop-in and the new checkout coexist. Never available in production.
-  def legacy_dropin_checkout? = !Rails.env.production? && params[:checkout] == 'dropin'
-
   def load_payment
     @token = clean_params[:token]
     @payment = Payment.find_by(token: @token)

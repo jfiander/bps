@@ -8,19 +8,6 @@ div#payment-box {
   border: thin solid $black;
 }
 
-div#dropin-container {
-  // max-width: 30em;
-  margin: 1em auto;
-}
-
-div.braintree-heading[role="button"] {
-  @include medium-button;
-  top: -6px;
-  font-family: Arial;
-  font-weight: normal;
-  text-decoration: none;
-}
-
 ul.policies {
   display: inline-block;
   padding: 0;
@@ -74,23 +61,9 @@ button#pay-button {
   width: 35%;
 }
 
-div.braintree-heading {
-  font-weight: bold;
-}
-
-div.braintree-method__check-container::before {
-  display: none;
-}
-
 div.terms {
   padding: 0 0.5em;
   text-align: left;
-}
-
-div#apple-pay-instructions {
-  display: none;
-  margin-top: 1em;
-  font-style: italic;
 }
 
 .apple-pay-button {
@@ -98,7 +71,7 @@ div#apple-pay-instructions {
   height: 45px;
 }
 
-div#dropin-errors {
+div#checkout-errors {
   display: none;
   margin-top: 1em;
   font-weight: bold;
@@ -175,7 +148,7 @@ div#payment-methods {
 
   span.method-name { flex: 1; }
 
-  // A green disk with a white check, like Drop-in's: the duotone icon draws the check on its primary
+  // A green disk with a white check: the duotone icon draws the check on its primary
   // layer and the disk on its secondary, which Font Awesome would otherwise fade to 40%.
   span.method-check {
     visibility: hidden;

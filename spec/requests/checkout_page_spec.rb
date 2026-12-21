@@ -37,9 +37,10 @@ RSpec.describe 'Checkout page', type: :request do
     expect(response.body).to include('id="save-payment-method"', 'data-can-vault="true"')
   end
 
-  it 'still renders Drop-in on request outside production' do
+  it 'ignores the retired Drop-in switch', :aggregate_failures do
     get(pay_path(token: payment.token, checkout: 'dropin'))
 
-    expect(response.body).to include('dropin.min.js', 'id="dropin-container"')
+    expect(response.body).to include('id="card-number"')
+    expect(response.body).not_to include('dropin.min.js', 'id="dropin-container"')
   end
 end

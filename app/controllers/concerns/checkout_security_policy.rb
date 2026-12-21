@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
-# Content Security Policy for the pages that render the checkout. Scripts are allowed by host plus the
-# per-request nonce our inline code carries; no unsafe-inline, unsafe-eval or strict-dynamic. The
-# other directives allow what Braintree, PayPal and the Font Awesome kit load. Sandbox and production
-# hosts are both listed, so staging exercises the exact policy production sends.
-#
-# Report-only while Drop-in and the new checkout coexist; enforced once Drop-in is deleted.
+# Content Security Policy for the pages that render the checkout, enforced, with violations reported to
+# REPORT_PATH. Every script tag carries the per-request nonce, and strict-dynamic extends that trust to
+# what those scripts load; no unsafe-inline or unsafe-eval. The other directives allow what Braintree,
+# PayPal and the Font Awesome kit load. Sandbox and production hosts are both listed, so staging
+# exercises the exact policy production sends.
 module CheckoutSecurityPolicy
   extend ActiveSupport::Concern
 
@@ -13,7 +12,7 @@ module CheckoutSecurityPolicy
 
   # The Font Awesome kit loader is on kit.fontawesome.com; a Pro kit then fetches its icon packs, CSS
   # and fonts from ka-p.fontawesome.com (a free kit would use ka-f). The kit's domain allowlist admits
-  # localhost but not 127.0.0.1, which is why the system specs serve on localhost.
+  # localhost but not 127.0.0.1, which is why the feature specs serve on localhost.
   FONTAWESOME_HOSTS = %w[https://ka-p.fontawesome.com https://ka-f.fontawesome.com].freeze
   SCRIPT_HOSTS = [
     'https://js.braintreegateway.com', 'https://www.paypal.com', 'https://www.paypalobjects.com',
@@ -35,14 +34,10 @@ module CheckoutSecurityPolicy
   ].freeze
 
   class_methods do
-    # Declares the policy for the given actions. Pages served through the legacy Drop-in switch carry
-    # no policy, so their expected violations don't flood the reports.
+    # Declares the policy for the given actions.
     def checkout_security_policy(only:)
       before_action(only:) { @checkout_page = true }
-      content_security_policy(only:, unless: :legacy_dropin_checkout?) do |policy|
-        CheckoutSecurityPolicy.configure(policy)
-      end
-      content_security_policy_report_only(only:)
+      content_security_policy(only:) { |policy| CheckoutSecurityPolicy.configure(policy) }
     end
   end
 

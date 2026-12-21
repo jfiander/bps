@@ -6,14 +6,15 @@ RSpec.describe 'Checkout Content Security Policy', type: :request do
   before { generic_seo_and_ao }
 
   let(:registration) { create(:registration, event: create(:event, cost: 25), email: 'payer@example.com') }
-  let(:header) { response.headers['Content-Security-Policy-Report-Only'] }
+  let(:header) { response.headers['Content-Security-Policy'] }
 
   def nonce_from(header) = header[/'nonce-([^']+)'/, 1]
 
   describe 'on the checkout pages' do
-    it 'sends a report-only policy naming the Braintree hosts and a nonce', :aggregate_failures do
+    it 'enforces a policy naming the Braintree hosts and a nonce', :aggregate_failures do
       get(pay_path(token: registration.payment.token))
 
+      expect(response.headers['Content-Security-Policy-Report-Only']).to be_nil
       expect(header).to include(
         'js.braintreegateway.com', 'assets.braintreegateway.com', 'report-uri /csp-violation-report'
       )
@@ -57,12 +58,6 @@ RSpec.describe 'Checkout Content Security Policy', type: :request do
 
       get(root_path)
       expect(response.body).to include('googletagmanager.com')
-    end
-
-    it 'carries no policy through the legacy Drop-in switch' do
-      get(pay_path(token: registration.payment.token, checkout: 'dropin'))
-
-      expect(header).to be_nil
     end
   end
 

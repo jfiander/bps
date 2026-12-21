@@ -2,8 +2,7 @@
 
 require 'rails_helper'
 
-# Characterizes the checkout as it behaves with Drop-in, before the JS SDK migration changes it.
-# Examples marked "today" pin down behavior that later commits deliberately change.
+# Exercises the checkout endpoint, much of it against the Braintree sandbox.
 RSpec.describe BraintreeController do
   before { generic_seo_and_ao }
 
