@@ -98,6 +98,14 @@ RSpec.describe 'Checkout Content Security Policy', type: :request do
       )
     end
 
+    it "drops the same test from development's debug bundle" do
+      expect(Bugsnag).not_to receive(:notify)
+
+      report(
+        'inline', source_file: 'http://localhost/assets/application.debug-0123abcd.js', directive: 'script-src-attr'
+      )
+    end
+
     it 'still reports an inline handler that did not come from the bundle' do
       expect(Bugsnag).to receive(:notify).with(instance_of(BPS::CspViolation))
 

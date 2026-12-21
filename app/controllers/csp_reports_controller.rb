@@ -6,8 +6,9 @@
 class CspReportsController < ApplicationController
   EXTENSION_SCHEMES = %w[chrome-extension moz-extension safari-web-extension safari-extension].freeze
   # jQuery 1.x feature-detects event bubbling by setting an "onsubmit" attribute on a detached element,
-  # which browsers report as an inline handler on every page load.
-  OWN_BUNDLE = %r{/assets/application-[0-9a-f]+\.js\z}
+  # which browsers report as an inline handler on every page load. Development serves the bundle as
+  # application.debug-<digest>.js.
+  OWN_BUNDLE = %r{/assets/application(?:\.debug)?-[0-9a-f]+\.js\z}
 
   skip_forgery_protection
   skip_before_action :load_layout_images, :meta_tags
