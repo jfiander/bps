@@ -44,7 +44,7 @@
       = render 'braintree/payment_methods'
     = label_tag :email, 'Send receipt to:'
     br
-    = email_field_tag :email, @receipt, id: 'receipt-email', placeholder: 'Enter your email address to get a receipt', data: { 'braintree-name' => 'email' }
+    = email_field_tag :email, @receipt, id: 'receipt-email', placeholder: 'Email address', data: { 'braintree-name' => 'email' }
   - if @purchase_info[:price_comment].present?
     .information.red
       = @purchase_info[:price_comment]
