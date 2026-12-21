@@ -167,7 +167,8 @@ div#payment-methods {
   }
 
   span.method-icon {
-    width: 1.75em;
+    flex-shrink: 0;
+    width: 2em;
     font-size: 1.4em;
     text-align: center;
   }
