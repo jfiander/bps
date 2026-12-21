@@ -289,7 +289,7 @@ div#payment-methods {
 @supports (-webkit-appearance: -apple-pay-button) {
   .apple-pay-button {
     -webkit-appearance: -apple-pay-button;
-    -apple-pay-button-type: buy;
+    -apple-pay-button-type: plain;
     -apple-pay-button-style: black;
     border: none;
     cursor: pointer;
